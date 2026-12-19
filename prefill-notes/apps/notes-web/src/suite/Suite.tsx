@@ -1059,7 +1059,7 @@ export default function Suite(props: Props) {
       else n.add(id);
       return n;
     });
-  const checkedItems = items.filter((i) => checked.has(i.id) && !i.data.driveTrash);
+  const checkedItems = items.filter((i) => checked.has(i.id));
   const moveNodes = items.map((i) => ({ id: i.id, parent: i.data.parent ?? "" }));
   const checkedIds = new Set(checkedItems.map((i) => i.id));
   const allVisibleChecked = visible.length > 0 && visible.every((i) => checked.has(i.id));
@@ -1073,6 +1073,25 @@ export default function Suite(props: Props) {
       await save({ ...i, data: { ...i.data, driveTrash: Date.now() } });
     }
     setChecked(new Set());
+  }
+  async function bulkRestore() {
+    const ns = checkedItems;
+    if (!ns.length) return;
+    const failed: string[] = [];
+    const failedIds = new Set<string>();
+    for (const i of ns) {
+      const parentId = i.data.parent;
+      const parent = parentId && folders.some((f) => f.id === parentId) ? parentId : "";
+      try {
+        await save({ ...i, data: { ...i.data, driveTrash: undefined, parent } });
+      } catch {
+        failed.push(i.data.name);
+        failedIds.add(i.id);
+      }
+    }
+    setChecked(failedIds);
+    if (failed.length) fail(`Could not restore ${failed.join(", ")}. ${failed.length === 1 ? "It is" : "They are"} still selected; try again.`);
+    else say(`Restored ${ns.length} item${ns.length === 1 ? "" : "s"}.`);
   }
   async function bulkStar() {
     for (const i of checkedItems) await save({ ...i, data: { ...i.data, star: !i.data.star } });
@@ -1849,20 +1868,28 @@ export default function Suite(props: Props) {
           {checked.size > 0 && (
             <div className="bulk-bar" role="region" aria-label="Bulk actions">
               <b>{checked.size} selected</b>
-              <button type="button" onClick={() => act(bulkStar)}>
-                ☆ Star
-              </button>
-              {checkedItems.some(isFile) && (
-                <button type="button" onClick={() => act(bulkDownload)}>
-                  ↓ Download
+              {view === "Trash" ? (
+                <button type="button" onClick={() => act(bulkRestore)}>
+                  Restore
                 </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => act(bulkStar)}>
+                    ☆ Star
+                  </button>
+                  {checkedItems.some(isFile) && (
+                    <button type="button" onClick={() => act(bulkDownload)}>
+                      ↓ Download
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setBulkMove(true)}>
+                    Move…
+                  </button>
+                  <button type="button" className="danger" onClick={() => act(bulkTrash)}>
+                    Move to Trash
+                  </button>
+                </>
               )}
-              <button type="button" onClick={() => setBulkMove(true)}>
-                Move…
-              </button>
-              <button type="button" className="danger" onClick={() => act(bulkTrash)}>
-                Move to Trash
-              </button>
               <button type="button" className="bulk-clear" aria-label="Clear selection" onClick={() => setChecked(new Set())}>
                 ×
               </button>
