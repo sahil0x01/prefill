@@ -730,6 +730,16 @@ export default function Sheets({
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
+  /** Copy one displayed total without its label, and say whether the clipboard took it. */
+  const copyTotal = useCallback(async (label: string, value: number) => {
+    try {
+      await navigator.clipboard.writeText(String(value));
+      flash(`Copied ${label.toLowerCase()} ${fmtNum(value)}`);
+    } catch {
+      flash("Couldn't copy — clipboard access is blocked");
+    }
+  }, [flash]);
+
   /** Encode the workbook with the original column widths, even while Fit is changing them on screen. */
   const encodeStable = useCallback(() => {
     const book = modelRef.current;
@@ -1220,12 +1230,12 @@ export default function Sheets({
         )}
         {stats ? (
           <span className="sheet-stats-nums">
-            <span><b>Sum</b> {fmtNum(stats.sum)}</span>
-            <span><b>Avg</b> {fmtNum(stats.avg)}</span>
-            <span><b>Median</b> {fmtNum(stats.median)}</span>
-            <span><b>Count</b> {stats.count}</span>
-            <span><b>Min</b> {fmtNum(stats.min)}</span>
-            <span><b>Max</b> {fmtNum(stats.max)}</span>
+            <button type="button" className="sheet-stat" title="Copy sum" onClick={() => void copyTotal("Sum", stats.sum)}><b>Sum</b> {fmtNum(stats.sum)}</button>
+            <button type="button" className="sheet-stat" title="Copy average" onClick={() => void copyTotal("Average", stats.avg)}><b>Avg</b> {fmtNum(stats.avg)}</button>
+            <button type="button" className="sheet-stat" title="Copy median" onClick={() => void copyTotal("Median", stats.median)}><b>Median</b> {fmtNum(stats.median)}</button>
+            <button type="button" className="sheet-stat" title="Copy count" onClick={() => void copyTotal("Count", stats.count)}><b>Count</b> {stats.count}</button>
+            <button type="button" className="sheet-stat" title="Copy minimum" onClick={() => void copyTotal("Minimum", stats.min)}><b>Min</b> {fmtNum(stats.min)}</button>
+            <button type="button" className="sheet-stat" title="Copy maximum" onClick={() => void copyTotal("Maximum", stats.max)}><b>Max</b> {fmtNum(stats.max)}</button>
           </span>
         ) : (
           <span className="sheet-stats-hint">{selectionHint || "Select cells to see sum, average, median, count, min and max"}</span>

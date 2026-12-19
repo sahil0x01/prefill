@@ -1631,6 +1631,9 @@ body.doc-focus .suite article { border: 0; margin-top: 0; min-height: 100vh; wid
 .suite .sheet-stats > .font-mono { color: var(--ink); font-weight: 550; }
 .suite .sheet-stats-nums { display: flex; align-items: center; gap: 12px; margin-left: auto; font-family: var(--font-mono); font-size: 11.5px; }
 .suite .sheet-stats-nums b { font-weight: 500; color: var(--muted); margin-right: 2px; }
+.suite .sheet-stat { padding: 1px 3px; margin: -1px -3px; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.suite .sheet-stat:hover { background: var(--color-hair); }
+.suite .sheet-stat:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .suite .sheet-stats-hint { margin-left: auto; font: 11px var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .suite .sheet-toast { margin-left: auto; font: 550 11.5px var(--font-mono); color: var(--ink); }
 .suite .sheet-stats-nums + .sheet-stats-hint, .suite .sheet-stats-nums ~ .sheet-toast { margin-left: 0; }
