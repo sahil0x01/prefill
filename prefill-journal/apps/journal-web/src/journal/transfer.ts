@@ -80,9 +80,15 @@ export function dayFromName(name: string): string | null {
   return `${m[1]}-${m[2]}-${m[3]}`;
 }
 
-/** What to keep of an imported file: a heading that is only the date (or the file's title) is dropped. */
-export function importBody(text: string): string {
+/** True when an opening heading says only the imported day: Journal's exported heading, or the day itself. */
+function isDayHeading(line: string, day: string): boolean {
+  const heading = line.replace(/^#{1,3}\s+/, "").replace(/\s+/g, " ").trim();
+  return heading === day || heading.toLowerCase() === longDate(day).toLowerCase();
+}
+
+/** What to keep of an imported file: only a heading that is just the day is dropped, never a written title. */
+export function importBody(text: string, day: string): string {
   const lines = text.replace(/\r\n?/g, "\n").replace(/^﻿/, "").split("\n");
-  if (/^#{1,3}\s/.test(lines[0] ?? "") && (dayFromName(lines[0]) || /\b(19|20)\d{2}\b/.test(lines[0]))) lines.shift();
+  if (/^#{1,3}\s/.test(lines[0] ?? "") && isDayHeading(lines[0], day)) lines.shift();
   return lines.join("\n").trim();
 }

@@ -27,8 +27,21 @@ test("imported files are dated by their names", () => {
   assert.equal(dayFromName("journal_20240229.txt"), "2024-02-29");
   assert.equal(dayFromName("2023-02-29.md"), null);
   assert.equal(dayFromName("notes.md"), null);
-  assert.equal(importBody("# Friday 11 December 2026\n\nFirst frost.\n"), "First frost.");
-  assert.equal(importBody("# Groceries\nmilk"), "# Groceries\nmilk");
+  assert.equal(importBody("# Friday 11 December 2026\n\nFirst frost.\n", "2026-12-11"), "First frost.");
+  assert.equal(importBody("# Groceries\nmilk", "2026-12-11"), "# Groceries\nmilk");
+});
+
+test("imports keep a written heading and drop only the day's own heading", () => {
+  assert.equal(importBody("# My goals for 2026\nRun", "2026-01-03"), "# My goals for 2026\nRun");
+  assert.equal(importBody("# My goals for 2026", "2026-01-03"), "# My goals for 2026");
+  assert.equal(importBody("# 2026-01-03 — New year\nRun", "2026-01-03"), "# 2026-01-03 — New year\nRun");
+  assert.equal(importBody("# Friday 12 December 2026\nFirst frost.\n", "2026-12-11"), "# Friday 12 December 2026\nFirst frost.");
+  assert.equal(importBody("# 2026-01-03\nFirst frost.\n", "2026-01-03"), "First frost.");
+});
+
+test("a Markdown export round-trips without its day heading", () => {
+  const md = pageMarkdown([page({ body: "First frost." })], new Map());
+  assert.equal(importBody(md, "2026-12-11"), "First frost.");
 });
 
 test("empty extra pages leave no divider, but drawings and other drafts survive", () => {
