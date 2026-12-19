@@ -1283,6 +1283,9 @@ nav[aria-label="Settings"] button[aria-current="true"]::after { background: var(
 .suite .crumb-title { display: flex; flex-direction: column; gap: 2px; margin-right: auto; min-width: 0; }
 .suite .crumb-title h1 { margin: 0; font-size: 26px; }
 .suite .crumb-sub { font: 11.5px var(--font-mono); color: var(--muted); }
+.suite .dup-retry { margin-left: 8px; padding: 1px 5px; border: 1px solid var(--hair); border-radius: 2px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+.suite .dup-retry:hover { background: var(--color-hair); }
+.suite .dup-retry:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .suite .crumb-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .suite .crumb-tools select { height: 32px; border: var(--line); background: var(--paper); color: var(--ink); padding: 0 6px; font: 12px var(--font-mono); }
 .suite .layout-toggle { display: flex; border: 1px solid var(--ink); }

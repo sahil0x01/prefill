@@ -644,6 +644,8 @@ export default function Suite(props: Props) {
   const [palette, setPalette] = useState(false);
   const [dupGroups, setDupGroups] = useState<Item[][] | null>(null);
   const [dupBusy, setDupBusy] = useState(false);
+  const [dupMissing, setDupMissing] = useState(0);
+  const [dupRetry, setDupRetry] = useState(0);
   const [uploads, setUploads] = useState<string[]>([]);
   const [transferring, busy] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
@@ -964,6 +966,7 @@ export default function Suite(props: Props) {
   useEffect(() => {
     if (view !== "Duplicates") {
       setDupGroups(null);
+      setDupMissing(0);
       return;
     }
     let live = true;
@@ -976,6 +979,7 @@ export default function Suite(props: Props) {
         if (b > 0) bySize.set(b, [...(bySize.get(b) ?? []), f]);
       }
       const groups: Item[][] = [];
+      let unread = 0;
       for (const same of bySize.values()) {
         if (same.length < 2) continue;
         const hashed = await Promise.all(
@@ -985,6 +989,7 @@ export default function Suite(props: Props) {
               const digest = await crypto.subtle.digest("SHA-256", b as unknown as BufferSource);
               return { f, h: [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("") };
             } catch {
+              unread += 1;
               return null;
             }
           }),
@@ -995,12 +1000,13 @@ export default function Suite(props: Props) {
       }
       if (!live) return;
       setDupGroups(groups);
+      setDupMissing(unread);
       setDupBusy(false);
     })();
     return () => {
       live = false;
     };
-  }, [view, items]);
+  }, [view, items, dupRetry]);
   const dupIds = useMemo(() => new Set((dupGroups ?? []).flat().map((i) => i.id)), [dupGroups]);
 
   const visible = items
@@ -1561,12 +1567,15 @@ export default function Suite(props: Props) {
                       {view === "Duplicates"
                         ? dupBusy
                           ? "Checking for identical files…"
-                          : `${dupGroups?.length ?? 0} duplicate ${dupGroups?.length === 1 ? "group" : "groups"} found · ${dupIds.size} files use extra space`
+                          : `${dupGroups?.length ?? 0} duplicate ${dupGroups?.length === 1 ? "group" : "groups"} found · ${dupIds.size} files use extra space${dupMissing ? ` · scan incomplete: ${dupMissing} file${dupMissing === 1 ? "" : "s"} could not be checked` : ""}`
                         : view === "Attachments"
                           ? "Files that belong to other prefill apps"
                           : folder
                             ? `${visible.length} ${visible.length === 1 ? "item" : "items"} · encrypted`
                             : `${visible.length} ${visible.length === 1 ? "item" : "items"}${search ? ` matching “${search}”` : ""}`}
+                      {view === "Duplicates" && !dupBusy && dupMissing > 0 && (
+                        <button type="button" className="dup-retry" onClick={() => setDupRetry((n) => n + 1)}>Retry check</button>
+                      )}
                     </span>
                   </div>
                   <div className="crumb-tools">
@@ -1822,7 +1831,9 @@ export default function Suite(props: Props) {
                             : view === "Duplicates"
                               ? dupBusy
                                 ? "Checking for duplicates…"
-                                : "No duplicates found"
+                                : dupMissing
+                                  ? "Some files could not be checked"
+                                  : "No duplicates found"
                               : view === "My files"
                                 ? "Nothing here yet"
                                 : view === "Images" || view === "PDFs" || view === "Large files" || view === "Recently modified"
