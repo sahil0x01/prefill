@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Me } from "../api";
 import { fileBytes } from "../journal/files";
-import { PEN_LABEL } from "../journal/look";
+import { dayInRange, PEN_LABEL } from "../journal/look";
 import type { Journals } from "../journal/store";
 import { dayFromName, doodleSvg, groupImports, importBody, pageMarkdown, printFileName, safeName } from "../journal/transfer";
 import { saveAll, savedNote, type Item } from "../download";
@@ -244,8 +244,11 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
 /** Everything, saved by this device: Markdown, one file per day, plus the original files. */
 export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; journal?: string; day?: string }) {
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
 
   async function run() {
+    if (from && to && from > to) return setState({ busy: false, note: "The start date is after the end date." });
     setState({ busy: true, note: "Gathering pages…" });
     const entries: Item[] = [];
     const enc = new TextEncoder();
@@ -258,7 +261,7 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
       used.add(folder);
       const byDay = new Map<string, Entry<Page>[]>();
       for (const p of store.pages)
-        if (p.data.journal === j.id && (!onlyDay || p.data.day === onlyDay)) byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
+        if (p.data.journal === j.id && (!onlyDay || p.data.day === onlyDay) && dayInRange(p.data.day, from, to)) byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
       for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
         const pages = list.sort((a, b) => a.data.created - b.data.created).map((p) => p.data);
         const recs = new Map<string, FileRec>();
@@ -282,7 +285,7 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
         });
       }
     }
-    if (!entries.length) return setState({ busy: false, note: "There's nothing to export yet." });
+    if (!entries.length) return setState({ busy: false, note: from || to ? "There's nothing in that date range to export." : "There's nothing to export yet." });
     try {
       const out = await saveAll(entries, `prefill-journal-${new Date().toISOString().slice(0, 10)}`, (done, total) =>
         setState({ busy: true, note: `Saving ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }),
@@ -299,6 +302,30 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
       hint="Markdown, one file per day, plus the original photos and files, into a folder or as zips. Decrypted on this device."
     >
       <div className="flex flex-col items-start gap-1.5 sm:items-end">
+        {!onlyDay && (
+          <div className="grid w-full grid-cols-2 gap-2 text-xs sm:w-auto">
+            <label>
+              From
+              <input
+                type="date"
+                aria-label="Export from date"
+                className="block h-9 w-full min-w-0 border border-hair bg-sheet px-1"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              Through
+              <input
+                type="date"
+                aria-label="Export through date"
+                className="block h-9 w-full min-w-0 border border-hair bg-sheet px-1"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </label>
+          </div>
+        )}
         <ToolButton onClick={run} disabled={state.busy}>
           {state.busy ? "Exporting…" : "Export"}
         </ToolButton>

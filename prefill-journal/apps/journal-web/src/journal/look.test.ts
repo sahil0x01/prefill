@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countHint, deskHeading, fillPercent, isoWeek, lastWritten, localDay, plateLine, usage, usedLine } from "./look.ts";
+import { countHint, dayInRange, deskHeading, fillPercent, isoWeek, lastWritten, localDay, plateLine, usage, usedLine } from "./look.ts";
 
 test("desk heading uses ISO weeks", () => {
   assert.deepEqual(deskHeading(new Date(2026, 11, 11)), { kicker: "Friday · week 50", title: "11 December" });
@@ -178,4 +178,13 @@ test("a photo or drawing without text is still a surprise memory", () => {
   assert.deepEqual(memoryCandidates(entries, new Date(2026, 11, 11)), [photo, doodle]);
   assert.equal(pickMemory([photo, doodle], undefined, () => 0.99), doodle);
   assert.deepEqual(entries, [photo, moodOnly, doodle]);
+});
+
+test("an export range includes both ends and leaves an empty bound open", () => {
+  assert.equal(dayInRange("2026-03-01", "2026-03-01", "2026-03-31"), true);
+  assert.equal(dayInRange("2026-03-31", "2026-03-01", "2026-03-31"), true);
+  assert.equal(dayInRange("2026-02-28", "2026-03-01", "2026-03-31"), false);
+  assert.equal(dayInRange("2026-04-01", "2026-03-01", "2026-03-31"), false);
+  assert.equal(dayInRange("2020-01-01", "", "2026-03-31"), true);
+  assert.equal(dayInRange("2030-01-01", "2026-03-01", ""), true);
 });

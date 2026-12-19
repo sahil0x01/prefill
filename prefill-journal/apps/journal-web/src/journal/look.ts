@@ -217,6 +217,9 @@ export const matches = (text: string, terms: string[]) => {
   return terms.length > 0 && terms.every((term) => t.includes(term));
 };
 
+/** Whether a day is inside an inclusive range; an empty bound is open. */
+export const dayInRange = (day: string, from: string, to: string) => (!from || day >= from) && (!to || day <= to);
+
 /** A short piece of text around the first term, split so the terms can be marked. */
 export function snippet(text: string, terms: string[], width = 80): { text: string; hit: boolean }[] {
   const flat = text.replace(/\s+/g, " ").trim();
