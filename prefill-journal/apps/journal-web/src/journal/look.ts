@@ -152,6 +152,22 @@ export function onThisDay<T extends { data: Pick<Page, "day" | "body"> }>(pages:
   return pages.filter((p) => p.data.day.slice(4) === md && p.data.day.slice(0, 4) < year && p.data.body.trim()).sort((a, b) => (a.data.day < b.data.day ? 1 : -1));
 }
 
+type MemoryData = Pick<Page, "day" | "body"> & { readonly trashed?: number; readonly prints?: readonly unknown[]; readonly doodle?: readonly unknown[] };
+
+/** Past pages with something to show; today, blank days and Trash are left out. */
+export function memoryPages<T extends { id: string; data: MemoryData }>(pages: readonly T[], today: Date): T[] {
+  const day = localDay(today);
+  return pages.filter((p) => !p.data.trashed && p.data.day < day && (p.data.body.trim() !== "" || (p.data.prints?.length ?? 0) > 0 || (p.data.doodle?.length ?? 0) > 0));
+}
+
+/** A past memory at random; `last` is skipped when another page is available. */
+export function randomMemory<T extends { id: string; data: MemoryData }>(pages: readonly T[], today: Date, last?: string, random = Math.random): T | null {
+  const past = memoryPages(pages, today);
+  if (past.length === 0) return null;
+  const pool = past.length > 1 && last !== undefined ? past.filter((p) => p.id !== last) : past;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? null;
+}
+
 /** How many days in a row, ending today or yesterday, have a page. */
 export function currentRun(days: Iterable<string>, today: Date): number {
   const set = new Set(days);

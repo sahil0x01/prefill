@@ -1,9 +1,12 @@
-import { firstLine, onThisDay, pageDate } from "../journal/look";
+import { firstLine, memoryPages, onThisDay, pageDate, randomMemory } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Page } from "../journal/types";
 import { moodOf, PhotoThumb, photoPrints } from "./MoodBits";
 
-/** A quiet place to rediscover: On this day, starred entries and pages with photos. */
+/** The last page Surprise me opened, so the next click differs when another entry is available. */
+let lastSurprise: string | undefined;
+
+/** A quiet place to rediscover: Surprise me, On this day, starred entries and pages with photos. */
 export function Memories({
   store,
   today,
@@ -17,6 +20,13 @@ export function Memories({
   const nameOf = (p: Page) => {
     const j = store.journals.find((x) => x.id === p.journal)?.data;
     return j ? `${j.name || "Untitled"}${j.volume > 1 ? ` ${j.volume}` : ""}` : "";
+  };
+  const past = memoryPages(store.pages, today);
+  const surprise = () => {
+    const page = randomMemory(store.pages, today, lastSurprise);
+    if (!page) return;
+    lastSurprise = page.id;
+    onOpen(page.data.journal, page.data.day);
   };
   const memories = store.settings.onThisDay ? onThisDay(store.pages, today) : [];
   const starred = store.pages.filter((p) => p.data.starred).sort((a, b) => b.data.updated - a.data.updated).slice(0, 12);
@@ -56,6 +66,19 @@ export function Memories({
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Journal · memories</p>
         <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Look back</h1>
       </div>
+      <section aria-labelledby="mem-surprise" className="flex flex-col gap-2">
+        <h2 id="mem-surprise" className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-muted">Surprise me</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="action primary" onClick={surprise} disabled={past.length === 0}>
+            Open a random memory
+          </button>
+          <p className="text-[13.5px] text-muted">
+            {past.length
+              ? "A past entry from the journals you can read; blank days, today and Trash are left out."
+              : "No past entries yet. Once you write a page on an earlier day, it can turn up here."}
+          </p>
+        </div>
+      </section>
       <section aria-labelledby="mem-otd" className="flex flex-col gap-2">
         <h2 id="mem-otd" className="font-mono text-[11.5px] uppercase tracking-[0.08em] text-muted">On this day</h2>
         {memories.length ? (

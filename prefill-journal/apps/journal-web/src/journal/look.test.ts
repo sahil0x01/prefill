@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countHint, deskHeading, fillPercent, isoWeek, lastWritten, localDay, plateLine, usage, usedLine } from "./look.ts";
+import { countHint, deskHeading, fillPercent, isoWeek, lastWritten, localDay, memoryPages, plateLine, randomMemory, usage, usedLine } from "./look.ts";
 
 test("desk heading uses ISO weeks", () => {
   assert.deepEqual(deskHeading(new Date(2026, 11, 11)), { kicker: "Friday · week 50", title: "11 December" });
@@ -146,3 +146,27 @@ test("journal search includes attached filenames and captions and skips removed 
     "Walk Oak leaf.png",
   );
 });
+
+test("random memories skip today, blank days and Trash but keep drawings and photos", () => {
+  const today = new Date(2026, 11, 19);
+  const pages = [
+    { id: "today", data: { day: "2026-12-19", body: "Still writing" } },
+    { id: "blank", data: { day: "2026-12-18", body: "  \n " } },
+    { id: "trash", data: { day: "2026-12-17", body: "Gone", trashed: 1 } },
+    { id: "text", data: { day: "2026-12-16", body: "A walk" } },
+    { id: "drawing", data: { day: "2026-12-15", body: "", doodle: [{}] } },
+    { id: "photo", data: { day: "2026-12-14", body: "", prints: [{ file: "leaf" }] } },
+  ];
+  assert.deepEqual(memoryPages(pages, today).map((p) => p.id), ["text", "drawing", "photo"]);
+  assert.equal(randomMemory(pages, today, undefined, () => 0)?.id, "text");
+  assert.equal(randomMemory(pages, today, "text", () => 0)?.id, "drawing");
+  assert.equal(randomMemory(pages, today, "drawing", () => 0.999)?.id, "photo");
+  assert.equal(randomMemory(pages, today, "text", () => 0.999)?.id, "photo");
+});
+
+test("random memories return null when only today or blank days exist", () => {
+  const today = new Date(2026, 11, 19);
+  assert.equal(randomMemory([{ id: "today", data: { day: "2026-12-19", body: "Now" } }], today), null);
+  assert.equal(randomMemory([{ id: "blank", data: { day: "2026-12-18", body: " " } }], today), null);
+});
+
