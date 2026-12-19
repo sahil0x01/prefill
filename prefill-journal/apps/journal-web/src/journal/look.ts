@@ -217,6 +217,9 @@ export const matches = (text: string, terms: string[]) => {
   return terms.length > 0 && terms.every((term) => t.includes(term));
 };
 
+/** True when a page's mood passes the filter; "any" also keeps pages without a mood. */
+export const moodMatches = (pageMood: string | undefined, filter: string) => filter === "any" || pageMood === filter;
+
 /** A short piece of text around the first term, split so the terms can be marked. */
 export function snippet(text: string, terms: string[], width = 80): { text: string; hit: boolean }[] {
   const flat = text.replace(/\s+/g, " ").trim();

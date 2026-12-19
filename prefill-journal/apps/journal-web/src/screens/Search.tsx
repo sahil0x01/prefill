@@ -1,8 +1,9 @@
 import { entryText } from "../journal/entries";
 import { fileKind, fileUrl } from "../journal/files";
+import { MOODS } from "../journal/types";
 import type { FileRec } from "../journal/types";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { matches, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
+import { matches, moodMatches, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Page } from "../journal/types";
 import { Kbd } from "../ui";
@@ -41,6 +42,7 @@ export function Search({
     });
   const [q, setQ] = useState("");
   const [series, setSeries] = useState("all");
+  const [mood, setMood] = useState("any");
   const [active, setActive] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -54,6 +56,7 @@ export function Search({
   }, [initial]);
 
   const journals = useMemo(() => new Map(store.journals.map((j) => [j.id, j])), [store.journals]);
+  const moods = useMemo(() => [{ id: "any", label: "Any mood", color: "" }, ...MOODS, ...(store.settings.customMoods ?? [])], [store.settings.customMoods]);
   const terms = searchTerms(q);
   const day = parseDay(q, today);
   const hits = useMemo(() => {
@@ -62,6 +65,7 @@ export function Search({
       const j = journals.get(p.data.journal);
       if (!j || (series !== "all" && seriesOf(j) !== series)) continue;
       if ((from && p.data.day < from) || (to && p.data.day > to)) continue;
+      if (!moodMatches(p.data.mood, mood)) continue;
       if (
         (kind === "Starred" && !p.data.starred) ||
         (kind === "Photos" && !photos(p.data).length) ||
@@ -74,12 +78,12 @@ export function Search({
     return out.sort((a, b) => (a.data.day < b.data.day ? 1 : -1));
     // terms is derived from q
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, kind, from, to, series, store.pages, journals, store.files]);
+  }, [q, kind, from, to, series, mood, store.pages, journals, store.files]);
 
   type Row = { key: string; run: () => void; view: React.ReactNode };
   const rows: Row[] = [];
   // With a journal or date filter, Enter should only open matching entries.
-  const allowShortcuts = series === "all" && !from && !to;
+  const allowShortcuts = series === "all" && mood === "any" && !from && !to;
   if (allowShortcuts && !q.trim() && kind === "Recent") {
     const quick: [string, string, () => void][] = [
       ["Notes", "Capture a note", () => void handOffTo("notes", "/notes/?new=page")],
@@ -215,6 +219,22 @@ export function Search({
           ))}
         </div>
       )}
+      <div className="flex gap-1.5 overflow-x-auto border-b border-hair px-4 py-2" role="group" aria-label="Filter by mood">
+        {moods.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={mood === m.id}
+            onClick={() => {
+              setMood(m.id);
+              setActive(0);
+            }}
+            className={`h-7 shrink-0 border px-2.5 text-[12.5px] font-medium ${mood === m.id ? "border-ink bg-ink text-paper" : "border-hair bg-sheet"}`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
       <div className="space-y-2 border-b border-hair px-4 py-2">
         <div className="flex flex-wrap gap-1">
           {["Recent", "Starred", "Photos", "Drawings", "Files"].map((k) => (

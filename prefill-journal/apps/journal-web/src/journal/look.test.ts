@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countHint, deskHeading, fillPercent, isoWeek, lastWritten, localDay, plateLine, usage, usedLine } from "./look.ts";
+import { countHint, deskHeading, fillPercent, isoWeek, lastWritten, localDay, moodMatches, plateLine, usage, usedLine } from "./look.ts";
 
 test("desk heading uses ISO weeks", () => {
   assert.deepEqual(deskHeading(new Date(2026, 11, 11)), { kicker: "Friday · week 50", title: "11 December" });
@@ -178,4 +178,12 @@ test("a photo or drawing without text is still a surprise memory", () => {
   assert.deepEqual(memoryCandidates(entries, new Date(2026, 11, 11)), [photo, doodle]);
   assert.equal(pickMemory([photo, doodle], undefined, () => 0.99), doodle);
   assert.deepEqual(entries, [photo, moodOnly, doodle]);
+});
+
+test("mood search keeps every page for Any mood and only the chosen mood otherwise", () => {
+  assert.equal(moodMatches(undefined, "any"), true);
+  assert.equal(moodMatches("calm", "any"), true);
+  assert.equal(moodMatches(undefined, "calm"), false);
+  assert.equal(moodMatches("calm", "calm"), true);
+  assert.equal(moodMatches("bright", "calm"), false);
 });
