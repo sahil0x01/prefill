@@ -77,3 +77,37 @@ test("replacement maps unique evidence across chapters and defers ambiguous mark
   assert.deepEqual(duplicate.segments, m.segments);
   assert.equal(reattach([{ ...mark, kind: "Pen", points: [[34, 55]] }], ["a"])[0].review, true);
 });
+
+import { findPages } from "./find.ts";
+test("Find keeps matches on both sides of an unreadable page and retries it", async () => {
+  let failed = true;
+  const read = async (page: number) => {
+    if (failed && page === 1) throw new Error("Text extraction failed");
+    return "Match " + page;
+  };
+  const search = () => findPages("match", 3, read, () => false, () => {});
+  const partial = await search();
+  assert.equal(partial.skipped, 1);
+  assert.deepEqual(partial.rows.map((hit) => hit.page), [0, 2]);
+  assert.equal(partial.rows[1].segment.quote, "Match");
+  failed = false;
+  const complete = await search();
+  assert.equal(complete.skipped, 0);
+  assert.deepEqual(complete.rows.map((hit) => hit.page), [0, 1, 2]);
+});
+test("Find distinguishes an empty scanned page from a page that failed extraction", async () => {
+  assert.deepEqual(await findPages("word", 1, () => "", () => false, () => {}), { rows: [], skipped: 0 });
+  assert.deepEqual(await findPages("word", 1, () => { throw new Error("Unreadable"); }, () => false, () => {}), { rows: [], skipped: 1 });
+});
+
+test("a superseded Find never publishes progress or reads the next page", async () => {
+  let cancelled = false;
+  const visited: number[] = [];
+  const read = async (page: number) => {
+    visited.push(page);
+    cancelled = true;
+    return "match";
+  };
+  await findPages("match", 3, read, () => cancelled, () => assert.fail("stale progress"));
+  assert.deepEqual(visited, [0]);
+});

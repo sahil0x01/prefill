@@ -12,6 +12,7 @@ import type { Item } from "../storage";
 import type { Library } from "./library";
 import { Page, selection, drawTools, type Source } from "./Page";
 import { bookKey, title, format, colors, type Mark, type Reading, type Segment } from "./model";
+import { findPages, type BookHit } from "./find";
 import { parseEpub } from "./epub";
 import { Notebook } from "./Notebook";
 const styles = ["Highlight", "Underline", "Strike", "Wavy"];
@@ -95,7 +96,9 @@ export default function Reader({
     [selected, select] = useState<Segment[]>([]),
     [editing, edit] = useState(""),
     [query, find] = useState(""),
-    [hits, results] = useState<{ page: number; text: string; segment: Segment }[]>([]),
+    [hits, results] = useState<BookHit[]>([]),
+    [skippedPages, setSkippedPages] = useState(0),
+    [attempt, retry] = useState(0),
     [searching, busy] = useState(false);
   const [match, highlight] = useState<Mark>();
   const [preview, scrub] = useState<number>();
@@ -670,46 +673,32 @@ export default function Reader({
     return () => window.removeEventListener("keydown", keys);
   });
   useEffect(() => {
-    if (!query.trim() || !source) {
-      results([]);
-      return;
-    }
+    results([]);
+    setSkippedPages(0);
+    busy(Boolean(query.trim() && source));
+    if (!query.trim() || !source) return;
     let cancel = false;
     const t = setTimeout(async () => {
-      busy(true);
-      const rows: typeof hits = [];
-      try {
-        for (let i = 0; i < total && !cancel; i++) {
-          const text = source.epub
-            ? source.epub.section(i).textContent || ""
-            : (await (await source.pdf!.getPage(i + 1)).getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join("");
-          const at = text.toLowerCase().indexOf(query.toLowerCase());
-          if (at >= 0)
-            rows.push({
-              page: i,
-              text: text.slice(Math.max(0, at - 45), at + query.length + 70),
-              segment: { page: i, start: at, end: at + query.length, quote: text.slice(at, at + query.length) },
-            });
-          if (!cancel && i % 10 === 0) {
-            results([...rows]);
-            await new Promise((r) => setTimeout(r, 0));
-          }
-        }
-      } catch {
-        if (!cancel) results([]);
-      } finally {
-        if (!cancel) {
-          results(rows);
-          busy(false);
-        }
+      const { rows, skipped } = await findPages(
+        query,
+        total,
+        async (i) => source.epub
+          ? source.epub.section(i).textContent || ""
+          : (await (await source.pdf!.getPage(i + 1)).getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(""),
+        () => cancel,
+        results,
+      );
+      if (!cancel) {
+        results(rows);
+        setSkippedPages(skipped);
+        busy(false);
       }
     }, 250);
     return () => {
       cancel = true;
       clearTimeout(t);
-      busy(false);
     };
-  }, [query, source]);
+  }, [query, source, total, attempt]);
   function expand(el: Element, label: string) {
     const dialog = popup.current!;
     dialog.setAttribute("aria-label", label);
@@ -1016,9 +1005,16 @@ export default function Reader({
                     />
                     {searching
                       ? "Searching…"
-                      : query && !hits.length
-                        ? "No matches. Scanned pages may have no searchable text."
-                        : null}
+                      : skippedPages > 0
+                        ? (
+                          <div role="status">
+                            Search incomplete: {skippedPages} {skippedPages === 1 ? "page" : "pages"} could not be searched.{" "}
+                            <button onClick={() => retry((n) => n + 1)}>Retry search</button>
+                          </div>
+                        )
+                        : query.trim() && !hits.length
+                          ? "No matches. Scanned pages may have no searchable text."
+                          : null}
                     {hits.map((h) => (
                       <button
                         key={h.page}
