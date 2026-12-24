@@ -14,6 +14,7 @@ import { Page, selection, drawTools, type Source } from "./Page";
 import { bookKey, title, format, colors, type Mark, type Reading, type Segment } from "./model";
 import { parseEpub } from "./epub";
 import { Notebook } from "./Notebook";
+import { handleReaderKeydown } from "./shortcuts";
 const styles = ["Highlight", "Underline", "Strike", "Wavy"];
 const defaults = {
   theme: "System",
@@ -618,53 +619,21 @@ export default function Reader({
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        close();
-        return;
-      }
-      if ((e.target as Element)?.closest("input,textarea,select,[contenteditable]")) return;
-      if (tool === "Lasso" && grouped.length && e.key.startsWith("Arrow")) {
-        e.preventDefault();
-        batch(
-          transformGroup(
-            grouped,
-            e.key === "ArrowRight" ? 5 : e.key === "ArrowLeft" ? -5 : 0,
-            e.key === "ArrowDown" ? 5 : e.key === "ArrowUp" ? -5 : 0,
-          ),
-        );
-        return;
-      }
-      if (e.key === "Tab") hide(false);
-      if ((e.metaKey || e.ctrlKey) && e.key === "f") {
-        e.preventDefault();
-        pane("Find");
-        return;
-      }
-      if (selected.length && e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        add("Highlight", true);
-        return;
-      }
-      if (selected.length && e.key.toLowerCase() === "h") {
-        e.preventDefault();
-        add("Highlight");
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        changeHistory(e.shiftKey);
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (e.key === "Home" || e.key === "End") {
-        e.preventDefault();
-        go(e.key === "Home" ? 0 : total - 1);
-        return;
-      }
-      if (["ArrowLeft", "ArrowRight", "PageDown", "PageUp"].includes(e.key)) {
-        e.preventDefault();
-        turn((["ArrowLeft", "PageUp"].includes(e.key) ? -1 : 1) * (source?.epub?.rtl && e.key.startsWith("Arrow") ? -1 : 1));
-      }
+      handleReaderKeydown(e, {
+        tool,
+        hasGrouped: grouped.length > 0,
+        hasSelection: selected.length > 0,
+        rtl: Boolean(source?.epub?.rtl),
+        total,
+        close,
+        nudgeGroup: (dx, dy) => batch(transformGroup(grouped, dx, dy)),
+        showChrome: () => hide(false),
+        openFind: () => pane("Find"),
+        annotate: (withNote = false) => add("Highlight", withNote),
+        changeHistory,
+        go,
+        turn,
+      });
     }
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
