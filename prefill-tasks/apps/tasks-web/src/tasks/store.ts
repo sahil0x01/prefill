@@ -5,7 +5,7 @@ import { vault } from "../crypto/client";
 import { report } from "../report";
 import { DEFAULT_PREFS, normalize, type Content, type Entry, type List, type Prefs, type Task } from "./types";
 import { PATTERNS, newTask, type Repeat } from "./types";
-import { nextOccurrence } from "./recurrence";
+import { nextOccurrence, reopenOccurrence } from "./recurrence";
 import { adoptSections } from "./views";
 import { preserveAttachment,fileStore, type FileStore } from "./files";
 
@@ -65,7 +65,7 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
   const chains = useRef(new Map<string, Promise<void>>());
   const cursor = useRef(0);
   /** The next copy each just-finished repeating task made, so Undo can take it back. */
-  const spawned = useRef(new Map<string, { next: string; repeat: Repeat }>());
+  const spawned = useRef(new Map<string, { next: string; copy: Task; repeat: Repeat }>());
   const usage = useRef(onUsage);
   usage.current = onUsage;
   const reportedOpen = useRef(false);
@@ -194,20 +194,23 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
     return id;
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, expected?: Task) {
     clearTimeout(timers.current.get(id));
     await chains.current.get(id); // let a save in flight land first, so the version is right
     const entry = entries.current.get(id);
     if(backend===encrypted&&entry?.data.type==="task"){
       try{for(const f of entry.data.files)await preserveAttachment(f)}
-      catch(e){setState({save:{kind:"error",message:errorMessage(e)}});return}
+      catch(e){setState({save:{kind:"error",message:errorMessage(e)}});return false}
     }
+    // A save or attachment lookup may have given another edit time to arrive.
+    if (expected && entries.current.get(id)?.data !== expected) return false;
     entries.current.delete(id);
     dirty.current.delete(id);
     touch();
-    if (!entry || entry.version === 0) return;
+    if (!entry || entry.version === 0) return true;
     try {
       used((await backend.remove(id, entry.version)).storage_used_bytes);
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === "version_conflict") {
         // Changed on another device since: bring it back rather than delete something unseen.
@@ -216,6 +219,7 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
         setState({ save: { kind: "error", message: errorMessage(e) } });
       }
       await pull().catch(() => {});
+      return false;
     }
   }
 
@@ -258,23 +262,27 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
           change<Task>(id, { done: Date.now() });
           return;
         }
-        spawned.current.set(id, { next: create(copy), repeat: t.repeat });
+        spawned.current.set(id, { next: create(copy), copy, repeat: t.repeat });
         // The files go on with the next one, so no two tasks share a stored file.
         change<Task>(id, { done: Date.now(), repeat: null, files: [] });
         return;
       }
-      const made = spawned.current.get(id);
-      if (!done && made) {
-        spawned.current.delete(id);
-        const next = entries.current.get(made.next)?.data;
-        const files = next && next.type === "task" ? next.files : [];
-        if (next && next.type === "task" && next.done === null) void remove(made.next);
-        change<Task>(id, { done: null, repeat: made.repeat, files });
+      if (done) {
+        change<Task>(id, { done: Date.now() });
         return;
       }
-      change<Task>(id, { done: done ? Date.now() : null });
+      const made = spawned.current.get(id);
+      spawned.current.delete(id);
+      const patch = reopenOccurrence(made, made && entries.current.get(made.next)?.data);
+      if (made && patch.repeat) {
+        // Only transfer ownership after the delete succeeds. A conflict keeps the series there.
+        void remove(made.next, made.copy).then((removed) => change<Task>(id, removed ? patch : { done: null }));
+      } else {
+        change<Task>(id, patch);
+      }
     },
-    removeTask: remove,
+    expireUndo: (id: string) => spawned.current.delete(id),
+    removeTask: async (id: string) => { await remove(id); },
     /**
      * Adds what an export file holds, as new records beside what's here: lists by name (an
      * existing list with the same name is reused), then their tasks. Returns how many tasks.

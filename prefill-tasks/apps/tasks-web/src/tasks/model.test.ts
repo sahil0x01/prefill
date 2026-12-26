@@ -1,7 +1,7 @@
 // The task model's pure parts, run with Node's test runner: `pnpm --filter @prefill/tasks-web test`.
 import { diff, needsReminderRefresh, syncReminders, wanted } from "./remindPlan.ts";
 import { followingDue, nextDue, parseWhen, remindAt, repeatLabel } from "./when.ts";
-import { nextOccurrence } from "./recurrence.ts";
+import { nextOccurrence, reopenOccurrence } from "./recurrence.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, dayKey, daysBetween, dueLabel, parseDay, timeLabel } from "./dates.ts";
@@ -558,6 +558,28 @@ test("snoozed reminder survives fresh sync at 9:05 for 10:00 delivery, and cance
   });
   assert.deepEqual(rescheduleCalls, [[openTask.id, at11am]]);
   assert.deepEqual(serverReschedule.get(openTask.id), { fireAt: at11am, snoozedFrom: null });
+});
+
+test("Undo takes the repeat and files back only from the untouched next occurrence", () => {
+  const repeat = { every: 1, unit: "month" } as const;
+  const files = [{ id: "f1", name: "a.txt", size: 4, added: 1, mime: "text/plain" }];
+  const copy = nextOccurrence(newTask({ title: "Rent", due: "2027-01-31", repeat, files }));
+  assert.ok(copy);
+  const made = { copy, repeat };
+  assert.deepEqual(reopenOccurrence(made, copy), { done: null, repeat, files });
+
+  // Edits can share the original timestamp. Reopen just the old task, as after a reload.
+  for (const change of [
+    { notes: "Keep this" },
+    { subtasks: [{ id: "s1", title: "Pay", done: true }] },
+    { due: "2027-03-01" },
+    { files: [] },
+    { done: 1, repeat: null },
+  ]) {
+    assert.deepEqual(reopenOccurrence(made, { ...copy, ...change }), { done: null });
+  }
+  assert.deepEqual(reopenOccurrence(made, undefined), { done: null });
+  assert.deepEqual(reopenOccurrence(undefined, copy), { done: null });
 });
 
 test("nextOccurrence builds the following task, pins monthDay, resets subtasks and respects until", () => {
