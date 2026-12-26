@@ -111,3 +111,19 @@ test("Find, Undo, Redo keep working and editable inputs never trigger annotation
   assert.deepEqual(actions, ["find", "undo", "redo"]);
   assert.deepEqual(marks, []);
 });
+
+test("Escape still closes from editable inputs and H/N do nothing without a selection", () => {
+  const { ctx, marks, actions } = makeHarness({ hasSelection: false });
+
+  const esc = makeEvent("Escape", {}, true);
+  handleReaderKeydown(esc.event, ctx);
+  assert.equal(esc.defaultPrevented, false);
+  assert.deepEqual(actions, ["close"]);
+
+  for (const key of ["h", "n"]) {
+    const dispatched = makeEvent(key);
+    handleReaderKeydown(dispatched.event, ctx);
+    assert.equal(dispatched.defaultPrevented, false);
+  }
+  assert.deepEqual(marks, []);
+});
