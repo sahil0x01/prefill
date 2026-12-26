@@ -171,6 +171,7 @@ export function TasksApp({
         timers.current.set(
           id,
           setTimeout(() => {
+            store.expireUndo(id);
             setRecent((r) => {
               const n = new Set(r);
               n.delete(id);
