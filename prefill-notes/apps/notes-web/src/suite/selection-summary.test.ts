@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { selectionSummary } from "./grid.ts";
 import { chartRange, populatedBlock } from "./viz.ts";
+import { imageLayout } from "./selection-png.ts";
+
+test("selection image measures the selected rows and columns, including hidden and offscreen cells", () => {
+  const book = {
+    getColumnWidth: (sheet: number, column: number) => sheet === 2 ? [120, 0, 80][column - 4] : 0,
+    getRowHeight: (_: number, row: number) => row === 200 ? 25.8 : 40,
+  };
+  assert.deepEqual(imageLayout(book, { sheet: 2, row: 200, column: 4, width: 3, height: 2 }), {
+    x: [0, 120, 120, 200], y: [0, 26, 66], width: 200, height: 66,
+  });
+});
+
+test("selection image rejects whole columns before measuring and limits both dimensions and pixels", () => {
+  const area = { sheet: 0, row: 1, column: 1, width: 1, height: 1 };
+  const book = { getColumnWidth: () => 100, getRowHeight: () => 100 };
+  assert.throws(() => imageLayout({ ...book, getRowHeight: () => assert.fail() }, { ...area, height: 1048576 }), /too large/);
+  assert.throws(() => imageLayout(book, { ...area, width: 100 }), /too large/);
+  assert.throws(() => imageLayout(book, { ...area, width: 50, height: 50 }), /too large/);
+  assert.throws(() => imageLayout({ ...book, getRowHeight: () => 0 }, area), /hidden/);
+});
 
 test("a partial range never reports its sampled values as selection statistics", () => {
   // A1 = 1, A2001 = 99: the sample stops before the last selected row.
