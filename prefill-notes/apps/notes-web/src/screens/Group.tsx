@@ -10,6 +10,7 @@ import { MAX_GROUPS, leafCount, type Action, type Edge, type Leaf, type Workspac
 import { modKey } from "../platform";
 import { Editor } from "./Editor";
 import { Canvas } from "./Canvas";
+import type { Doc } from "../notes/draw";
 const PdfReader = lazy(() => import("./PdfReader").then((m) => ({ default: m.PdfReader })));
 import { isCanvas, isPdfPage } from "../notes/page";
 import { backlinks } from "../notes/links";
@@ -33,6 +34,7 @@ export type GroupCtx = {
   /** Files dropped on an empty pane or a PDF: PDFs and text files become pages. */
   onImportFiles: (files: File[]) => void;
   images: Map<string, Entry<Picture>>;
+  exportDrawing: (doc: Doc, save: (svg: string) => void) => void;
   saveImage: (dataUrl: string) => Promise<string | null>;
   files: Map<string, Entry<FileRec>>;
   saveFile: (f: File) => Promise<string | null>;
@@ -448,6 +450,7 @@ export function Group({ leaf, index, ctx }: { leaf: Leaf; index: number; ctx: Gr
                 page={active}
                 images={ctx.images}
                 saveImage={ctx.saveImage}
+                exportDrawing={ctx.exportDrawing}
                 files={ctx.files}
                 saveFile={ctx.saveFile}
                 onOpenPdf={ctx.onOpenPdf}

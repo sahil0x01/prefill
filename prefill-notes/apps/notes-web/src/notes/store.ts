@@ -71,7 +71,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
   const writeOnceRef = useRef<(id: string) => Promise<void>>(async () => {});
   /** Pictures kept in object storage, as data URLs. Held in memory only, so their records stay small. */
   const pixels = useRef(new Map<string, string>());
-  const fetching = useRef(new Set<string>());
+  const fetching = useRef(new Map<string, Promise<void>>());
   const unfetched = useRef(new Set<string>());
   const cursor = useRef(0);
   const usage = useRef(onUsage);
@@ -343,9 +343,20 @@ export function useNotes(onUsage: (bytes: number) => void) {
     return create({ type: "image", data: "", ext: true, mime, created: Date.now() }, id);
   }
 
+  /** Join any background read. An explicit export can retry a previous failure. */
+  async function readPicture(id: string) {
+    const entry = entries.current.get(id);
+    if (!entry || !isPicture(entry)) return;
+    if (!entry.data.ext) return entry.data.data;
+    if (!pixels.current.has(id)) {
+      if (!fetching.current.has(id)) fetching.current.set(id, loadPicture(id, entry.data));
+      await fetching.current.get(id);
+    }
+    return pixels.current.get(id);
+  }
+
   /** Download a stored picture and keep it as a data URL, which drawings and their exports embed. */
   async function loadPicture(id: string, picture: Picture) {
-    fetching.current.add(id);
     try {
       const bytes = await fileBytes(id, { type: "file", name: "picture", mime: picture.mime ?? "image/webp", size: 0, data: "", ext: true, created: picture.created });
       const url = await new Promise<string>((ok, bad) => {
@@ -354,6 +365,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
         r.onerror = () => bad(r.error);
         r.readAsDataURL(new Blob([bytes as BlobPart], { type: picture.mime ?? "image/webp" }));
       });
+      unfetched.current.delete(id);
       pixels.current.set(id, url);
       touch();
     } catch {
@@ -434,7 +446,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
 
   useEffect(() => {
     for (const e of entries.current.values()) {
-      if (isPicture(e) && e.data.ext && !pixels.current.has(e.id) && !fetching.current.has(e.id) && !unfetched.current.has(e.id)) void loadPicture(e.id, e.data);
+      if (isPicture(e) && e.data.ext && !pixels.current.has(e.id) && !fetching.current.has(e.id) && !unfetched.current.has(e.id)) void readPicture(e.id);
     }
   });
 
@@ -450,6 +462,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
     pdfPageFor,
     maxFileBytes: MAX_FILE_BYTES,
     createImage,
+    readPicture,
     retry: () => {
       setState({ status: "loading" });
       pull().then(

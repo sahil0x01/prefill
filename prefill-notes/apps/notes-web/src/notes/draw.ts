@@ -533,6 +533,18 @@ export function wrap(text: string, width: number, size: number, measure: Measure
 }
 
 /** A standalone SVG of the drawing (black on white, whatever the theme). */
+/** Wait for this drawing's pictures before rendering a downloadable SVG or PNG. */
+export async function exportSvg(d: Doc, read: (id: string) => Promise<string | undefined>): Promise<{ svg: string } | { missing: number }> {
+  const ids = new Set(d.els.flatMap((e) => e.t === "image" ? [e.blob] : []));
+  const pictures = new Map<string, string>();
+  await Promise.all(Array.from(ids, async (id) => {
+    const url = await read(id);
+    if (url?.startsWith("data:image/")) pictures.set(id, url);
+  }));
+  if (pictures.size !== ids.size) return { missing: ids.size - pictures.size };
+  return { svg: toSvg(d, 24, (id) => pictures.get(id)) };
+}
+
 /** `images` turns an image record id into its data URL. */
 export function toSvg(d: Doc, pad = 24, images: (blob: string) => string | undefined = () => undefined): string {
   const b = contentBounds(d) ?? { x: 0, y: 0, w: 100, h: 60 };
