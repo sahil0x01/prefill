@@ -7,11 +7,12 @@ import { addView, encode, initialize, openWorkbook, sheetValues, type WorkbookDa
 import { col, csv, selectionSummary } from "./grid";
 import { MAX_CHART_CELLS, populatedBlock, readSelection, selectionFromRange, vizFrom, type Selection } from "./viz";
 import { download } from "./storage";
+import { selectionPng } from "./selection-png";
 import { burstOn } from "../celebrate";
 import { usePhone } from "../device";
 
 export type SheetsApi = {
-  exportFile: (format: "xlsx" | "csv") => void;
+  exportFile: (format: "xlsx" | "csv" | "png") => void;
   addView: (action: "ascending" | "descending" | "matching") => void;
   openVisualize: () => void;
   newSheet: () => void;
@@ -84,6 +85,23 @@ function area(model: Model) {
     width: Math.abs(c2 - c1) + 1,
     height: Math.abs(r2 - r1) + 1,
   };
+}
+
+async function downloadSelection(book: Model, fail: (message: string) => void) {
+  try {
+    const range = area(book);
+    const name = book.getWorksheetsProperties()[range.sheet].name;
+    const theme = palette();
+    const png = await selectionPng(book, range, {
+      paper: theme["--palette-common-white"],
+      ink: theme["--palette-sheet-default-text-color"],
+      grid: theme["--palette-sheet-grid-color"],
+      family: theme["--typography-font-family"] || "sans-serif",
+    });
+    download(name + ".png", png);
+  } catch (error) {
+    fail(error instanceof RangeError ? error.message : "Could not save this selection as a PNG. Try a smaller range.");
+  }
 }
 
 function styleOf(model: Model) {
@@ -744,9 +762,10 @@ export default function Sheets({
   }, [model]);
 
   const exportFile = useCallback(
-    (format: "xlsx" | "csv") => {
+    (format: "xlsx" | "csv" | "png") => {
       const book = modelRef.current;
       if (!book) return;
+      if (format === "png") return void downloadSelection(book, fail);
       try {
         if (format === "xlsx") {
           const f = fitRef.current;
@@ -939,6 +958,7 @@ export default function Sheets({
         <div className="doc-menu-label">Download</div>
         <button type="button" role="menuitem" onClick={() => { exportFile("xlsx"); setMenu(null); }}>Excel (.xlsx)</button>
         <button type="button" role="menuitem" onClick={() => { exportFile("csv"); setMenu(null); }}>CSV (.csv)</button>
+        <button type="button" role="menuitem" onClick={() => { exportFile("png"); setMenu(null); }}>Selection (.png)</button>
       </div>
     ) : id === "edit" ? (
       <div className="doc-menu sheet-menu" role="menu" aria-label="Edit">
@@ -1271,6 +1291,9 @@ export function SheetsView({ data }: { data: WorkbookData & { name: string } }) 
         </button>
         <button type="button" onClick={() => exportFile("csv")}>
           Download values · CSV
+        </button>
+        <button type="button" onClick={() => void downloadSelection(model, fail)}>
+          Download selection · PNG
         </button>
       </div>
       <Canvas model={model} canEdit={false} />
