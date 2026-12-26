@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   add, align, anchor, arrowPath, contentBounds, duplicate, emptyDoc, fitView, glue, hit, move, nearestSide, parse, remove, reorder, route, serialize,
-  simplify, distribute, roundedPath, smoothPath, arrowHead, wrap, group, restyle, ungroup, withGroups, textOf, toSvg, update, within, zoomAt, type Arrow, type Box, type Doc,
+  simplify, distribute, roundedPath, smoothPath, arrowHead, wrap, group, restyle, ungroup, withGroups, textOf, toSvg, exportSvg, type Pic, update, within, zoomAt, type Arrow, type Box, type Doc,
 } from "./draw.ts";
 
 const box = (id: string, x: number, y: number, w = 160, h = 72): Box => ({ t: "box", id, x, y, w, h, title: id, sub: "", style: "plain" });
@@ -191,4 +191,40 @@ test("a long box title wraps inside the exported box", () => {
   const d = parse(JSON.stringify({ v: 1, els: [{ t: "box", id: "a", x: 0, y: 0, w: 160, h: 90, title: "A very long title that cannot fit on one line", sub: "" }] }));
   const svg = toSvg(d);
   assert.ok((svg.match(/<text /g) ?? []).length >= 2);
+});
+
+const photo = (id: string, blob: string): Pic => ({ t: "image", id, blob, x: 0, y: 0, w: 80, h: 60 });
+
+test("drawing export waits for each distinct picture it uses and embeds every copy", async () => {
+  const d = doc(photo("a", "pic"), photo("b", "pic"), box("c", 100, 0));
+  const reads: string[] = [];
+  let finish!: (url: string) => void;
+  const pending = new Promise<string>((resolve) => { finish = resolve; });
+  let saved = false;
+  const result = exportSvg(d, (id) => {
+    reads.push(id);
+    return pending;
+  }).then((out) => { saved = true; return out; });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(saved, false);
+  assert.deepEqual(reads, ["pic"]);
+  finish("data:image/png;base64,AAAA");
+  const out = await result;
+  assert.ok("svg" in out);
+  assert.equal(out.svg.match(/href="data:image\/png;base64,AAAA"/g)?.length, 2);
+});
+
+test("drawing export refuses an incomplete SVG and can retry a failed picture", async () => {
+  const d = doc(photo("a", "pic"), photo("b", "other"));
+  const url = "data:image/png;base64,AAAA";
+  let failed = true;
+  const read = async (id: string) => id === "pic" && failed ? undefined : url;
+  assert.deepEqual(await exportSvg(d, read), { missing: 1 });
+  failed = false;
+  assert.deepEqual(await exportSvg(d, read), { svg: toSvg(d, 24, () => url) });
+});
+
+test("drawing export without pictures does not read any records", async () => {
+  const d = doc(box("a", 0, 0));
+  assert.deepEqual(await exportSvg(d, async () => assert.fail("unexpected read")), { svg: toSvg(d) });
 });

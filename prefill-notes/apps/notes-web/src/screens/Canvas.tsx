@@ -138,6 +138,7 @@ type Props = {
   page: Entry<Page>;
   onChange: (patch: Partial<Pick<Page, "title" | "body">>) => void;
   images: Map<string, Entry<Picture>>;
+  exportDrawing: (doc: Doc, save: (svg: string) => void) => void;
   /** Store a picture; null when it couldn't be. */
   saveImage: (dataUrl: string) => Promise<string | null>;
   files: Map<string, Entry<FileRec>>;
@@ -206,7 +207,7 @@ function Minimap({ doc, view, size, measure, onJump }: { doc: Doc; view: View; s
   );
 }
 
-export function Canvas({ page, onChange, images, saveImage, files: stored, saveFile, onOpenPdf, usedIn, onOpenPage }: Props) {
+export function Canvas({ page, onChange, images, saveImage, exportDrawing, files: stored, saveFile, onOpenPdf, usedIn, onOpenPage }: Props) {
   const { body } = page.data;
   const root = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -461,9 +462,11 @@ export function Canvas({ page, onChange, images, saveImage, files: stored, saveF
   }
 
   const imageUrl = (blob: string) => images.get(blob)?.data.data;
-  async function exportAs(kind: "png" | "svg") {
+  function exportAs(kind: "png" | "svg") {
+    exportDrawing(doc, (svg) => void saveDrawing(kind, svg));
+  }
+  async function saveDrawing(kind: "png" | "svg", svg: string) {
     const base = fileName(page.data.title || "drawing");
-    const svg = D.toSvg(doc, 24, imageUrl);
     if (kind === "svg") return download(`${base}.svg`, svg, "image/svg+xml");
     const blob = await toPng(svg).catch(() => null);
     if (!blob) return setNotice("Couldn't make a PNG of this drawing.");

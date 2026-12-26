@@ -12,7 +12,7 @@ import { MAX_IMPORT_BYTES, isImportable, parseImport } from "../notes/importer";
 import { exportOf, isCanvas, isPdfPage, wordsIn } from "../notes/page";
 import { fileBytes, isPdf } from "../notes/files";
 import { drawingToText, textToDrawing } from "../notes/convert";
-import { parse } from "../notes/draw";
+import { exportSvg, parse, type Doc } from "../notes/draw";
 import { childFolders, childPages, pathOf } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
 import { activePage, leaves, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
@@ -218,7 +218,11 @@ export function Shell({
   };
 
   const exportPage = (p: Entry<Page>) => {
-    const x = exportOf(p.data, (b) => notes.images.get(b)?.data.data);
+    if (isCanvas(p.data)) {
+      void exportDrawing(parse(p.data.body), (svg) => download(`${fileName(p.data.title)}.svg`, svg, "image/svg+xml"));
+      return;
+    }
+    const x = exportOf(p.data);
     download(`${fileName(p.data.title)}.${x.ext}`, x.text, x.mime);
   };
 
@@ -253,8 +257,23 @@ export function Shell({
     download("prefill Notes export.md", out.join("\n"));
   }
 
-  /** How a "download all files" is going, shown until dismissed. */
-  const [fileSave, setFileSave] = useState<{ busy: boolean; note: string } | null>(null);
+  const [fileSave, setFileSave] = useState<{ busy: boolean; note: string; retry?: () => void } | null>(null);
+  async function exportDrawing(doc: Doc, save: (svg: string) => void) {
+    if (fileSave?.busy) return;
+    setFileSave({ busy: true, note: "Preparing drawing…" });
+    const result = await exportSvg(doc, notes.readPicture);
+    if ("missing" in result) {
+      setFileSave({
+        busy: false,
+        note: `Couldn't load ${result.missing} ${result.missing === 1 ? "picture" : "pictures"}. Drawing not exported.`,
+        retry: () => void exportDrawing(doc, save),
+      });
+      return;
+    }
+    setFileSave(null);
+    save(result.svg);
+  }
+
   async function downloadFiles() {
     if (fileSave?.busy) return;
     const taken = new Set<string>();
@@ -654,6 +673,7 @@ export function Shell({
               createDrawing: () => notes.createCanvas("", "Untitled drawing"),
               images: notes.images,
               saveImage: notes.createImage,
+              exportDrawing,
               onReveal: showInSidebar,
               onExport: exportPage,
               pageActions: pageActions || undefined,
@@ -855,6 +875,9 @@ export function Shell({
           className="fixed right-3 bottom-12 z-40 flex max-w-[360px] items-start gap-3 border border-ink bg-paper px-3 py-2 text-[13px] leading-[1.5]"
         >
           <span>{fileSave.note}</span>
+          {fileSave.retry && (
+            <button type="button" onClick={fileSave.retry} className="underline hover:bg-ink hover:text-paper">Retry</button>
+          )}
           {!fileSave.busy && (
             <button type="button" aria-label="Dismiss" onClick={() => setFileSave(null)} className="px-1 text-muted hover:bg-ink hover:text-paper">
               <Icon name="x" />
