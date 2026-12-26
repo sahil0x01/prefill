@@ -17,6 +17,7 @@ import {
   title,
   tags,
   progress,
+  progressOrder,
   format,
   bookKey,
   initial,
@@ -205,7 +206,12 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
         ? title(a, data(a)).localeCompare(title(b, data(b)))
         : sort === "Author"
           ? (data(a).author || "").localeCompare(data(b).author || "")
-          : data(b).opened - data(a).opened,
+          : sort === "Reading progress"
+            ? progressOrder(
+                { title: title(a, data(a)), reading: data(a) },
+                { title: title(b, data(b)), reading: data(b) },
+              )
+            : data(b).opened - data(a).opened,
     );
   const recent =
     isBuiltin("Library") && !query && sort === "Recent" ? shown.find((i) => !data(i).finished && data(i).total) : undefined;
@@ -563,7 +569,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                         />
                       </label>
                       <select aria-label="Sort by" value={sort} onChange={(e) => order(e.target.value)}>
-                        {["Recent", "Title", "Author"].map((o) => (
+                        {["Recent", "Title", "Author", "Reading progress"].map((o) => (
                           <option key={o}>{o}</option>
                         ))}
                       </select>

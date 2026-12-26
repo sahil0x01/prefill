@@ -73,6 +73,8 @@ export const matchesView = (v: BooksView, b: Reading) =>
       (v.name === "Finished" && Boolean(b.finished));
 export const progress = (b: Reading) =>
   b.finished ? 100 : b.total ? Math.min(99, Math.round((100 * (b.page + b.offset)) / b.total)) : 0;
+export const progressOrder = (a: { title: string; reading: Reading }, b: { title: string; reading: Reading }) =>
+  progress(b.reading) - progress(a.reading) || a.title.localeCompare(b.title);
 export const colors = {
   Yellow: "#ffe066",
   Green: "#8ce99a",

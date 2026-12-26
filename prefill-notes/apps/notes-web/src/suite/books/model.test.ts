@@ -9,6 +9,7 @@ import {
   merge,
   locate,
   progress,
+  progressOrder,
   viewKey,
   type BooksView,
   type Mark,
@@ -43,6 +44,18 @@ test("an unrelated progress update never resurrects a removed mark", () => {
   const merged = merge(remote, { ...base, page: 4, offset: 0.5 }, base);
   assert.equal(progress(merged), 45);
   assert.ok(merged.marks[0].deleted);
+});
+test("reading progress sorts highest first with title tie-breaker", () => {
+  const book = (title: string, patch: object) => ({ title, reading: { ...initial(key), ...patch } });
+  const sorted = [
+    book("Unopened", {}),
+    book("Beta", { page: 5, total: 10 }),
+    book("Finished", { finished: true, total: 10 }),
+    book("Alpha", { page: 5, total: 10 }),
+  ]
+    .sort(progressOrder)
+    .map((b) => b.title);
+  assert.deepEqual(sorted, ["Finished", "Alpha", "Beta", "Unopened"]);
 });
 test("text anchors follow unique passages and reject ambiguous matches", () => {
   const seg = { page: 0, start: 0, end: 4, quote: "tide" };
