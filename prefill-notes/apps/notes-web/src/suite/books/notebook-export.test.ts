@@ -16,8 +16,7 @@ function makeMark(id: string, overrides: Partial<Mark> = {}): Mark {
     quote: `Quote ${id}`,
     note: `Private note ${id}`,
     tags: "#study",
-    sketch: [{ points: [[0, 0], [1, 1]], color: "#000", width: 2 }],
-    created: 1,
+    sketch: [{ line: [[0, 0], [1, 1]], color: "#000" }],
     updated: 1,
     ...overrides,
   };

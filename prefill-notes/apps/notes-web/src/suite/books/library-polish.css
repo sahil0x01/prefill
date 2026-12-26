@@ -95,7 +95,9 @@
   display: flex !important;
   align-items: center;
   gap: 7px !important;
+  flex: 0 0 auto;
   width: clamp(150px, 18vw, 250px);
+  max-width: 100%;
   min-width: 0;
   padding: 0 11px;
   border-radius: 999px;
@@ -283,6 +285,9 @@
 .bk-no-books h2 {
   color: var(--color-ink);
   margin-bottom: 6px;
+}
+.bk-no-books .bk-line {
+  margin-top: 12px;
 }
 .bk-book-dialog,
 .bk-edition-dialog {
@@ -541,7 +546,7 @@
     margin: 0 0 6px;
   }
   .bk-search {
-    flex: 1 1 100px;
+    flex: 1 0 180px;
     width: auto;
   }
   .bk:not(:has(.bk-reader)) .bk-toolbar {

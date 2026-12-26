@@ -621,15 +621,19 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                           ? "Try another title or author."
                           : "Books will appear here when you add them to this list."}
                   </p>
-                  {bookFormat && (
-                    <button type="button" onClick={() => setBookFormat("")}>
-                      Clear format filter
-                    </button>
-                  )}
-                  {query && (
-                    <button type="button" onClick={() => search("")}>
-                      Clear search
-                    </button>
+                  {(bookFormat || query) && (
+                    <div className="bk-line">
+                      {bookFormat && (
+                        <button type="button" onClick={() => setBookFormat("")}>
+                          Clear format filter
+                        </button>
+                      )}
+                      {query && (
+                        <button type="button" onClick={() => search("")}>
+                          Clear search
+                        </button>
+                      )}
+                    </div>
                   )}
                 </section>
               ) : (
