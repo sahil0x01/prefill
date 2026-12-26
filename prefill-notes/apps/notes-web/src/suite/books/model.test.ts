@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { format, bookKey, initial, merge, locate, progress, type Mark } from "./model.ts";
+import {
+  format,
+  bookKey,
+  initial,
+  isSameView,
+  matchesView,
+  merge,
+  locate,
+  progress,
+  viewKey,
+  type BooksView,
+  type Mark,
+} from "./model.ts";
 import type { Item } from "../storage";
 const item: Item = { id: "file-id", source: "drive", version: 1, data: { type: "file", name: "Novel.EPUB", created: 0 } };
 const key = bookKey(item);
@@ -76,4 +88,31 @@ test("replacement maps unique evidence across chapters and defers ambiguous mark
   assert.equal(duplicate.review, true);
   assert.deepEqual(duplicate.segments, m.segments);
   assert.equal(reattach([{ ...mark, kind: "Pen", points: [[34, 55]] }], ["a"])[0].review, true);
+});
+test("built-in shelves and collections sharing a name stay distinct", () => {
+  const finishedOutside = { ...initial("drive/a"), finished: true, opened: 1, collections: "" };
+  const unfinishedInFinished = { ...initial("drive/b"), finished: false, opened: 2, collections: "Finished, Notebook" };
+  const builtinFinished: BooksView = { kind: "builtin", name: "Finished" };
+  const collectionFinished: BooksView = { kind: "collection", name: "Finished" };
+  const builtinNotebook: BooksView = { kind: "builtin", name: "Notebook" };
+  const collectionNotebook: BooksView = { kind: "collection", name: "Notebook" };
+
+  assert.equal(isSameView(builtinFinished, collectionFinished), false);
+  assert.notEqual(viewKey(builtinFinished), viewKey(collectionFinished));
+  assert.equal(isSameView(builtinNotebook, collectionNotebook), false);
+  assert.notEqual(viewKey(builtinNotebook), viewKey(collectionNotebook));
+
+  const books = [finishedOutside, unfinishedInFinished];
+  assert.deepEqual(
+    books.filter((b) => matchesView(builtinFinished, b)).map((b) => b.file),
+    ["drive/a"],
+  );
+  assert.deepEqual(
+    books.filter((b) => matchesView(collectionFinished, b)).map((b) => b.file),
+    ["drive/b"],
+  );
+  assert.deepEqual(
+    books.filter((b) => matchesView(collectionNotebook, b)).map((b) => b.file),
+    ["drive/b"],
+  );
 });

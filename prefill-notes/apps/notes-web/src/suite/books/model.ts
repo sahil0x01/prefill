@@ -61,6 +61,16 @@ export const tags = (s?: string) =>
     ?.split(",")
     .map((v) => v.trim())
     .filter(Boolean) || [];
+export type BuiltinView = "Library" | "Reading" | "Finished" | "Notebook" | "Discover";
+export type BooksView = { kind: "builtin"; name: BuiltinView } | { kind: "collection"; name: string };
+export const viewKey = (v: BooksView) => `${v.kind}:${v.name}`;
+export const isSameView = (a: BooksView, b: BooksView) => a.kind === b.kind && a.name === b.name;
+export const matchesView = (v: BooksView, b: Reading) =>
+  v.kind === "collection"
+    ? tags(b.collections).includes(v.name)
+    : v.name === "Library" ||
+      (v.name === "Reading" && Boolean(b.opened) && !b.finished) ||
+      (v.name === "Finished" && Boolean(b.finished));
 export const progress = (b: Reading) =>
   b.finished ? 100 : b.total ? Math.min(99, Math.round((100 * (b.page + b.offset)) / b.total)) : 0;
 export const colors = {

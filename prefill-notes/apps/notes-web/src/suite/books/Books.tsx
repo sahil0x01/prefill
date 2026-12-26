@@ -13,7 +13,20 @@ import { BookCoverImage } from "./CoverArt";
 import { freeBooks } from "./free-books";
 import { sameWork, type DiscoveryBook } from "./catalog";
 import { BASE } from "../../base";
-import { title, tags, progress, format, bookKey, initial, type Reading } from "./model";
+import {
+  title,
+  tags,
+  progress,
+  format,
+  bookKey,
+  initial,
+  isSameView,
+  matchesView,
+  viewKey,
+  type BooksView,
+  type BuiltinView,
+  type Reading,
+} from "./model";
 import { Notebook } from "./Notebook";
 import "./books.css";
 import "./library-polish.css";
@@ -91,7 +104,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
   const [lib] = useState(() => new Library(me, refresh, onUsage));
   const [file, setFile] = useState(route),
     [panel, setPanel] = useState(""),
-    [view, setView] = useState("Library"),
+    [view, setView] = useState<BooksView>({ kind: "builtin", name: "Library" }),
     [query, search] = useState(""),
     [sort, order] = useState("Recent"),
     [list, toggle] = useState(() => localStorage.getItem("books-layout") === "list");
@@ -176,6 +189,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
     close();
     fail("");
   }
+  const isBuiltin = (name: BuiltinView) => view.kind === "builtin" && view.name === name;
   const members = files.filter((i) => lib.books.has(bookKey(i)) && !data(i).hidden);
   const shelves = [...new Set(members.flatMap((i) => tags(data(i).collections)))];
   const shown = members
@@ -183,10 +197,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
       const b = data(i);
       return (
         [i.data.name, title(i, b), b.author].join(" ").toLowerCase().includes(query.toLowerCase()) &&
-        (view === "Library" ||
-          (view === "Reading" && b.opened && !b.finished) ||
-          (view === "Finished" && b.finished) ||
-          tags(b.collections).includes(view))
+        matchesView(view, b)
       );
     })
     .sort((a, b) =>
@@ -197,7 +208,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
           : data(b).opened - data(a).opened,
     );
   const recent =
-    view === "Library" && !query && sort === "Recent" ? shown.find((i) => !data(i).finished && data(i).total) : undefined;
+    isBuiltin("Library") && !query && sort === "Recent" ? shown.find((i) => !data(i).finished && data(i).total) : undefined;
   const remainingBooks = shown.filter((i) => i !== recent);
   async function receive(batch: File[], options?: { edition: DiscoveryBook; read: boolean; cover?: string }) {
     close();
@@ -271,7 +282,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
         );
       }
     }
-    setView("Library");
+    setView({ kind: "builtin", name: "Library" });
     search("");
     setRetry(again);
     setRetryOptions(again.length ? options : undefined);
@@ -355,37 +366,37 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
     pick(item);
     setPanel("Book details");
   }
-  const navButton = (s: string, icon: Parameters<typeof ShelfGlyph>[0]["name"]) => (
+  const navButton = (target: BooksView, icon: Parameters<typeof ShelfGlyph>[0]["name"]) => (
     <button
-      key={s}
-      aria-current={s === view ? "page" : undefined}
+      key={viewKey(target)}
+      aria-current={isSameView(target, view) ? "page" : undefined}
       onClick={() => {
-        setView(s);
+        setView(target);
         search("");
         close();
       }}
     >
       <ShelfGlyph name={icon} />
-      {s}
+      {target.name}
     </button>
   );
   const nav = (
     <nav className="bk-nav" aria-label="Books">
       <div className="bk-nav-group">
         <p>Your library</p>
-        {navButton("Library", "library")}
-        {navButton("Reading", "reading")}
-        {navButton("Finished", "finished")}
-        {navButton("Notebook", "notebook")}
+        {navButton({ kind: "builtin", name: "Library" }, "library")}
+        {navButton({ kind: "builtin", name: "Reading" }, "reading")}
+        {navButton({ kind: "builtin", name: "Finished" }, "finished")}
+        {navButton({ kind: "builtin", name: "Notebook" }, "notebook")}
       </div>
       <div className="bk-nav-group">
         <p>Explore</p>
-        {navButton("Discover", "discover")}
+        {navButton({ kind: "builtin", name: "Discover" }, "discover")}
       </div>
       {!!shelves.length && (
         <div className="bk-nav-group">
           <p>Collections</p>
-          {shelves.map((s) => navButton(s, "collection"))}
+          {shelves.map((s) => navButton({ kind: "collection", name: s }, "collection"))}
         </div>
       )}
       <div className="bk-nav-group bk-nav-settings">
@@ -457,7 +468,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
           accountLabel={me.user.email}
           onSettings={() => setPanel("Settings")}
           onSearch={() => {
-            if (view === "Discover") document.querySelector<HTMLInputElement>('[aria-label="Search free ebooks"]')?.focus();
+            if (isBuiltin("Discover")) document.querySelector<HTMLInputElement>('[aria-label="Search free ebooks"]')?.focus();
             else input.current?.focus();
           }}
         />
@@ -535,10 +546,10 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                   </button>
                 </p>
               )}
-              {view !== "Discover" && (
+              {!isBuiltin("Discover") && (
                 <div className="bk-toolbar">
-                  <h1>{view}</h1>
-                  {view !== "Notebook" && !!members.length && (
+                  <h1>{view.name}</h1>
+                  {!isBuiltin("Notebook") && !!members.length && (
                     <>
                       <label className="bk-search">
                         <ShelfGlyph name="search" />
@@ -569,7 +580,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                   )}
                 </div>
               )}
-              {view === "Discover" ? (
+              {isBuiltin("Discover") ? (
                 <Discover
                   interests={members
                     .filter((i) => data(i).opened)
@@ -579,7 +590,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                     setEdition(book);
                   }}
                 />
-              ) : view === "Notebook" ? (
+              ) : isBuiltin("Notebook") ? (
                 <Notebook items={members} lib={lib} jump={open} />
               ) : !members.length ? (
                 <section className="bk-empty">
@@ -590,7 +601,7 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                     <button className="bk-primary" disabled={!online || !!busy} onClick={() => setPanel("Add book")}>
                       Choose from Drive
                     </button>
-                    <button onClick={() => setView("Discover")}>Explore free books</button>
+                    <button onClick={() => setView({ kind: "builtin", name: "Discover" })}>Explore free books</button>
                     <label className="bk-upload">
                       Upload PDF or EPUB
                       <input
@@ -618,8 +629,8 @@ export default function Books({ me, onOpenSecurity, onLogout, onUsage }: ShellPr
                     </section>
                   )}
                   {!!remainingBooks.length && (
-                    <section aria-label={view === "Library" ? (recent ? "More books" : "All books") : view}>
-                      {view === "Library" && (
+                    <section aria-label={isBuiltin("Library") ? (recent ? "More books" : "All books") : view.name}>
+                      {isBuiltin("Library") && (
                         <div className="bk-section-heading">
                           <h2 className="bk-section-title">{recent ? "More books" : "All books"}</h2>
                           <small>{remainingBooks.length} {remainingBooks.length === 1 ? "book" : "books"}</small>
