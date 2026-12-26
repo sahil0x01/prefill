@@ -1,0 +1,145 @@
+{
+  "name": "prefill",
+  "version": "0.1.0",
+  "description": "Headless end-to-end encrypted CLI for all 7 Prefill products (Tasks, Notes, Journal, Drive, Docs, Sheets, Books). All commands emit structured JSON when --json is passed or when stdout is not a TTY.",
+  "globalFlags": [
+    {
+      "name": "--json",
+      "type": "boolean",
+      "description": "Emit compact JSON output (also default when stdout is piped)"
+    },
+    {
+      "name": "--pretty",
+      "type": "boolean",
+      "description": "Pretty-print JSON output"
+    },
+    {
+      "name": "--url <baseUrl>",
+      "type": "string",
+      "description": "Override Prefill server URL (default: stored session or https://prefill.here)"
+    },
+    {
+      "name": "--help, -h",
+      "type": "boolean",
+      "description": "Show usage help"
+    }
+  ],
+  "envVars": [
+    "PREFILL_URL",
+    "PREFILL_CONFIG_DIR",
+    "PREFILL_SESSION_FILE",
+    "PREFILL_SESSION",
+    "PREFILL_ACCOUNT_KEY",
+    "PREFILL_EMAIL",
+    "PREFILL_PASSWORD"
+  ],
+  "products": {
+    "auth": {
+      "commands": {
+        "login": "prefill auth login --email <email> --password <pw> [--url <url>] [--password-stdin] [--no-save]",
+        "signup": "prefill auth signup --email <email> --password <pw> [--url <url>] [--password-stdin]",
+        "status": "prefill auth status",
+        "whoami": "prefill auth whoami",
+        "logout": "prefill auth logout",
+        "sessions": "prefill auth sessions"
+      }
+    },
+    "tasks": {
+      "commands": {
+        "list": "prefill tasks list [--view inbox|today|upcoming|logbook] [--list <id|name>] [--tag <tag>] [--done] [--search <q>]",
+        "get": "prefill tasks get <id>",
+        "create": "prefill tasks create <title> [--quick] [--notes <text|-|@file>] [--list <id|name>] [--due YYYY-MM-DD|today] [--time HH:MM] [--priority 0..3] [--tag <tag>] [--estimate <min>] [--remind <min>] [--subtask <title>]",
+        "update": "prefill tasks update <id> [--title <t>] [--notes <t>] [--list <id|name>] [--due <d>|--clear-due] [--time <t>|--clear-time] [--priority 0..3] [--tag <tag>] [--estimate <min>] [--remind <min>|--clear-remind]",
+        "complete": "prefill tasks complete <id>",
+        "reopen": "prefill tasks reopen <id>",
+        "delete": "prefill tasks delete <id>",
+        "subtask": "prefill tasks subtask <add|toggle|remove> <taskId> <title|subtaskId>",
+        "lists": "prefill tasks lists [list|create <name> [--layout list|board]|delete <id>]",
+        "tags": "prefill tasks tags",
+        "counts": "prefill tasks counts",
+        "attach": "prefill tasks attach <taskId> <filePath> [--name <n>] [--mime <m>]"
+      }
+    },
+    "notes": {
+      "commands": {
+        "list": "prefill notes list [--notebook <id|name>] [--starred] [--trash] [--search <q>]",
+        "get": "prefill notes get <id>",
+        "create": "prefill notes create <title> [--body <md|-|@file>] [--notebook <id|name>] [--starred] [--paper plain|dotted|ruled|grid] [--font sans|serif|mono|hand]",
+        "update": "prefill notes update <id> [--title <t>] [--body <md|-|@file>] [--append <md|-|@file>] [--notebook <id|name>] [--starred true|false]",
+        "trash": "prefill notes trash <id>",
+        "restore": "prefill notes restore <groupOrId>",
+        "purge": "prefill notes purge <groupOrId>",
+        "search": "prefill notes search <query>",
+        "notebooks": "prefill notes notebooks [list|create <name> [--parent <id>]|move <id> <parentId>|delete <id>]",
+        "attach": "prefill notes attach <pageId> <filePath> [--name <n>] [--mime <m>]"
+      }
+    },
+    "journal": {
+      "commands": {
+        "journals": "prefill journal journals [list|create <name> [--cover leather|cloth|kraft|check|stripe] [--size pocket|a5|square] [--paper lined|dots|grid|blank] [--pages 96|192|240|0]]",
+        "list": "prefill journal list [--journal <id|name>] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--mood <mood>] [--starred] [--trash] [--search <q>]",
+        "get": "prefill journal get <YYYY-MM-DD|today|id> [--journal <id|name>]",
+        "write": "prefill journal write <YYYY-MM-DD|today> [--body <md|-|@file>] [--append <md|-|@file>] [--journal <id|name>] [--mood <mood>] [--pen fountain|ballpoint|typewriter|pencil|highlighter] [--starred true|false]",
+        "trash": "prefill journal trash <YYYY-MM-DD|today|id>",
+        "restore": "prefill journal restore <id>",
+        "purge": "prefill journal purge <id>",
+        "search": "prefill journal search <query>",
+        "attach": "prefill journal attach <YYYY-MM-DD|today|id> <filePath> [--caption <text>]"
+      }
+    },
+    "drive": {
+      "commands": {
+        "list": "prefill drive list [--parent <id>] [--type file|folder|docs|sheets|image] [--starred] [--trash] [--search <q>] [--all-sources]",
+        "get": "prefill drive get <id> [--all-sources]",
+        "mkdir": "prefill drive mkdir <name> [--parent <id>] [--icon <icon>] [--color <color>]",
+        "upload": "prefill drive upload <filePath> [--name <name>] [--parent <id>] [--mime <mime>]",
+        "download": "prefill drive download <id> <outPath|->",
+        "rename": "prefill drive rename <id> <name>",
+        "move": "prefill drive move <id> <parentId|root>",
+        "star": "prefill drive star <id>",
+        "unstar": "prefill drive unstar <id>",
+        "trash": "prefill drive trash <id>",
+        "restore": "prefill drive restore <id>",
+        "delete": "prefill drive delete <id>",
+        "share": "prefill drive share [list|create <id> [--public]|delete <shareId>]"
+      }
+    },
+    "docs": {
+      "commands": {
+        "list": "prefill docs list [--parent <id>] [--starred] [--trash] [--search <q>]",
+        "get": "prefill docs get <id> [--format markdown|json|text]",
+        "create": "prefill docs create <name> [--body <md|-|@file>] [--parent <id>] [--style minimal|editorial|academic|business|typewriter|letter] [--goal <words>]",
+        "update": "prefill docs update <id> [--name <name>] [--body <md|-|@file>] [--append <md|-|@file>] [--style <style>] [--goal <words>]",
+        "export": "prefill docs export <id> <outPath> [--format md|docx]",
+        "trash": "prefill docs trash <id>",
+        "delete": "prefill docs delete <id>"
+      }
+    },
+    "sheets": {
+      "commands": {
+        "list": "prefill sheets list [--parent <id>] [--starred] [--trash] [--search <q>]",
+        "create": "prefill sheets create <name> [--parent <id>] [--from-csv <path>] [--from-xlsx <path>]",
+        "info": "prefill sheets info <id>",
+        "read": "prefill sheets read <id> [--sheet <name|index>] [--range A1:Z50]",
+        "set": "prefill sheets set <id> <cell> <valueOrFormula> [--sheet <name|index>]",
+        "set-range": "prefill sheets set-range <id> <startCell> --values <json2d|-|@file> [--sheet <name|index>]",
+        "sheet": "prefill sheets sheet <add <id> <name>|rename <id> <sheet> <newName>>",
+        "export": "prefill sheets export <id> <outPath> [--format csv|xlsx|json] [--sheet <name|index>] [--range A1:Z50]",
+        "trash": "prefill sheets trash <id>",
+        "delete": "prefill sheets delete <id>"
+      }
+    },
+    "books": {
+      "commands": {
+        "list": "prefill books list [--collection <name>] [--finished true|false] [--hidden true|false] [--search <q>]",
+        "get": "prefill books get <idOrFileKey>",
+        "add": "prefill books add <filePath> [--title <t>] [--author <a>] [--collections <csv>]",
+        "read": "prefill books read <idOrFileKey> [--page <n>] [--toc]",
+        "progress": "prefill books progress <idOrFileKey> [--page <n>] [--offset <0..1>] [--total <n>] [--finished true|false]",
+        "update": "prefill books update <idOrFileKey> [--title <t>] [--author <a>] [--collections <csv>] [--hidden true|false]",
+        "marks": "prefill books marks <list|add|update|delete> <idOrFileKey> [markId] [--page <n>] [--kind <k>] [--quote <q>] [--note <n>] [--color <hex>] [--tags <csv>]",
+        "export-notes": "prefill books export-notes <idOrFileKey> [--format md|json] [--out <path>]"
+      }
+    }
+  }
+}

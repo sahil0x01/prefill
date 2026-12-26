@@ -9,6 +9,8 @@
     "preview": "node prefill-ops/ops/suite/local.mjs",
     "build:api": "cargo build --locked -p prefill-api",
     "test:api": "cargo test --locked --workspace",
+    "test:cli": "pnpm --filter @prefill/cli test",
+    "cli": "node prefill-cli/bin/prefill.mjs",
     "test:web": "node scripts/check-web.cjs",
     "test:browser": "node scripts/check-suite.mjs && TEST_BUCKET=1 node prefill-ops/ops/suite/smoke.cjs",
     "preview:db": "node scripts/preview-db.mjs",

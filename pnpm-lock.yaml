@@ -175,6 +175,43 @@ importers:
 
   .: {}
 
+  prefill-cli:
+    dependencies:
+      '@ironcalc/wasm-xlsx':
+        specifier: 0.9.1
+        version: 0.9.1
+      '@tiptap/core':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/pm@3.35.2)
+      '@tiptap/extension-table':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/markdown':
+        specifier: 3.35.2
+        version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tiptap/starter-kit':
+        specifier: 3.35.2
+        version: 3.35.2
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
+      libsodium-wrappers-sumo:
+        specifier: 0.7.15
+        version: 0.7.15
+      pdfjs-dist:
+        specifier: ^6.5.438
+        version: 6.5.438
+    devDependencies:
+      '@types/libsodium-wrappers-sumo':
+        specifier: ^0.7.8
+        version: 0.7.8
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   prefill-journal/apps/journal-web:
     dependencies:
       '@fontsource-variable/geist':

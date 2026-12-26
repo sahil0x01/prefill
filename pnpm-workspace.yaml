@@ -1,5 +1,6 @@
 packages:
   - "prefill-web"
+  - "prefill-cli"
   - "prefill-notes/apps/notes-web"
   - "prefill-notes/apps/landing-web"
   - "prefill-journal/apps/journal-web"

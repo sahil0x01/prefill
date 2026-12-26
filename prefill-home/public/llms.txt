@@ -1,6 +1,6 @@
 # prefill
 
-> prefill is a suite of open-source apps that the server can't read: Notes, Journal, Tasks, Drive, Docs and Sheets. Your data is encrypted in your browser before it's saved, and one prefill account opens every app.
+> prefill is a suite of open-source apps that the server can't read: Notes, Journal, Tasks, Drive, Docs, Sheets and Books. Your data is encrypted on your device before it's saved, and one prefill account opens every app — in the browser or headlessly via the CLI.
 
 ## Apps
 
@@ -10,7 +10,18 @@
 - [prefill Drive](https://prefill.here/drive/): Encrypted files, folders and attachments across every app.
 - [prefill Docs](https://prefill.here/docs/): Encrypted documents with inline attachments, DOCX/Markdown/PDF export and read-only sharing.
 - [prefill Sheets](https://prefill.here/sheets/): Encrypted spreadsheets with formulas, linked sort/filter sheets, and CSV/XLSX import and export.
+- [prefill Books](https://prefill.here/books/): Private EPUB and PDF reader with encrypted highlights, annotations and notebook export.
 - [prefill learn](https://prefill.here/learn/): long, hands-on series, written by hand.
+
+## Headless CLI (for AI agents & automation)
+
+All 7 products work headlessly through `@prefill/cli` (`prefill`), performing client-side end-to-end encryption locally so the server stays zero-knowledge.
+
+- Full agent reference: [llms-full.txt](https://prefill.here/llms-full.txt)
+- Machine-readable command schema: [prefill-cli.json](https://prefill.here/.well-known/prefill-cli.json)
+- Discover all commands locally: `prefill schema --json`
+- Installable agent skill: `npx skills add sahil0x01/prefill`
+- CLI source & docs: https://github.com/sahil0x01/prefill/tree/main/prefill-cli
 
 ## Questions
 

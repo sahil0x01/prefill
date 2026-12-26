@@ -1,0 +1,124 @@
+# prefill — Full Reference for AI Agents & Automation
+
+> Prefill is an open-source, zero-knowledge suite of 7 end-to-end encrypted apps under one account: **Tasks, Notes, Journal, Drive, Docs, Sheets, and Books**.
+> Because the server stores ciphertext only, AI agents interact with Prefill through the client-side headless CLI (`@prefill/cli` / `prefill`), which derives and unwraps the user's keys locally using the exact same `libsodium` Argon2id + XChaCha20-Poly1305 vault as the web apps.
+
+- Live site: https://prefill.here/
+- Monorepo: https://github.com/sahil0x01/prefill
+- Machine-readable schema: https://prefill.here/.well-known/prefill-cli.json (or `prefill schema --json`)
+- Installable Agent Skill: `npx skills add sahil0x01/prefill` (`skills/prefill/SKILL.md`)
+
+---
+
+## Quickstart
+
+From a clone of `https://github.com/sahil0x01/prefill` (requires Node.js 24+ and pnpm 12+):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm cli --help
+pnpm cli schema --json
+```
+
+### Authentication (Zero-Knowledge E2EE)
+
+1. **Interactive / saved session** (writes `~/.config/prefill/session.json` with mode `0600`):
+   ```sh
+   pnpm cli auth login --url https://prefill.here --email you@example.com --password-stdin
+   pnpm cli auth status --json
+   ```
+2. **Isolated agent profile**: set `PREFILL_CONFIG_DIR` or `PREFILL_SESSION_FILE`.
+3. **Stateless / CI**: set `PREFILL_URL` (default `https://prefill.here`) plus either:
+   - `PREFILL_SESSION` + `PREFILL_ACCOUNT_KEY` (already-unwrapped session), or
+   - `PREFILL_EMAIL` + `PREFILL_PASSWORD` (derives keys on the fly).
+
+---
+
+## Global Conventions
+
+- **JSON output**: pass `--json` (or pipe stdout). Responses are `{ "ok": true, ... }` on success and `{ "ok": false, "error": { "code", "message", "status?" } }` with non-zero exit code on failure. Pass `--pretty` for formatted JSON.
+- **Server override**: `--url <baseUrl>` (e.g. `http://127.0.0.1:19405` for local preview).
+- **Multi-line text input**: `--body`, `--append`, `--notes`, `--values`, `--quote`, and `--note` accept literal text, `-` (read from `stdin`), or `@path/to/file`.
+
+---
+
+## Product Commands
+
+### 1. Auth (`prefill auth`)
+- `prefill auth login --email <email> --password <pw> [--url <url>] [--password-stdin] [--no-save]`
+- `prefill auth signup --email <email> --password <pw> [--url <url>] [--password-stdin]`
+- `prefill auth status` / `prefill auth whoami`
+- `prefill auth logout`
+- `prefill auth sessions`
+
+### 2. Tasks (`prefill tasks`)
+- `prefill tasks list [--view inbox|today|upcoming|logbook] [--list <id|name>] [--tag <tag>] [--done] [--search <q>]`
+- `prefill tasks get <id>`
+- `prefill tasks create <title> [--quick] [--notes <text|-|@file>] [--list <id|name>] [--due YYYY-MM-DD|today] [--time HH:MM] [--priority 0..3] [--tag <tag>] [--estimate <min>] [--remind <min>] [--subtask <title>]`
+  - `--quick` parses natural language (e.g. `"Ship v1 tomorrow 9am #launch /Engineering !3"`).
+- `prefill tasks update <id> [--title <t>] [--notes <t>] [--list <id|name>] [--due <d>|--clear-due] [--time <t>|--clear-time] [--priority 0..3] [--tag <tag>] [--estimate <min>] [--remind <min>|--clear-remind]`
+- `prefill tasks complete <id>` (automatically creates the next occurrence for repeating tasks)
+- `prefill tasks reopen <id>` / `prefill tasks delete <id>`
+- `prefill tasks subtask <add|toggle|remove> <taskId> <title|subtaskId>`
+- `prefill tasks lists [list|create <name> [--layout list|board]|delete <id>]`
+- `prefill tasks tags` / `prefill tasks counts`
+- `prefill tasks attach <taskId> <filePath> [--name <n>] [--mime <m>]`
+
+### 3. Notes (`prefill notes`)
+- `prefill notes list [--notebook <id|name>] [--starred] [--trash] [--search <q>]`
+- `prefill notes get <id>` (includes Markdown body, outgoing links, and backlinks)
+- `prefill notes create <title> [--body <md|-|@file>] [--notebook <id|name>] [--starred] [--paper plain|dotted|ruled|grid] [--font sans|serif|mono|hand]`
+- `prefill notes update <id> [--title <t>] [--body <md|-|@file>] [--append <md|-|@file>] [--notebook <id|name>] [--starred true|false]`
+- `prefill notes trash <id>` / `restore <groupOrId>` / `purge <groupOrId>`
+- `prefill notes search <query>`
+- `prefill notes notebooks [list|create <name> [--parent <id>]|move <id> <parentId>|delete <id>]`
+- `prefill notes attach <pageId> <filePath> [--name <n>] [--mime <m>]`
+
+### 4. Journal (`prefill journal`)
+- `prefill journal journals [list|create <name> [--cover leather|cloth|kraft|check|stripe] [--size pocket|a5|square] [--paper lined|dots|grid|blank] [--pages 96|192|240|0]]`
+- `prefill journal list [--journal <id|name>] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--mood <mood>] [--starred] [--trash] [--search <q>]`
+- `prefill journal get <YYYY-MM-DD|today|id> [--journal <id|name>]`
+- `prefill journal write <YYYY-MM-DD|today> [--body <md|-|@file>] [--append <md|-|@file>] [--journal <id|name>] [--mood bright|calm|grateful|focused|tired|low] [--pen fountain|ballpoint|typewriter|pencil|highlighter] [--starred true|false]`
+- `prefill journal trash <YYYY-MM-DD|today|id>` / `restore <id>` / `purge <id>`
+- `prefill journal search <query>`
+- `prefill journal attach <YYYY-MM-DD|today|id> <filePath> [--caption <text>]`
+
+### 5. Drive (`prefill drive`)
+- `prefill drive list [--parent <id>] [--type file|folder|docs|sheets|image] [--starred] [--trash] [--search <q>] [--all-sources]`
+- `prefill drive get <id> [--all-sources]`
+- `prefill drive mkdir <name> [--parent <id>] [--icon <icon>] [--color <color>]`
+- `prefill drive upload <filePath> [--name <name>] [--parent <id>] [--mime <mime>]`
+- `prefill drive download <id> <outPath|->`
+- `prefill drive rename <id> <name>` / `move <id> <parentId|root>`
+- `prefill drive star <id>` / `unstar <id>`
+- `prefill drive trash <id>` / `restore <id>` / `delete <id>`
+- `prefill drive share [list|create <id> [--public]|delete <shareId>]`
+
+### 6. Docs (`prefill docs`)
+- `prefill docs list [--parent <id>] [--starred] [--trash] [--search <q>]`
+- `prefill docs get <id> [--format markdown|json|text]`
+- `prefill docs create <name> [--body <md|-|@file>] [--parent <id>] [--style minimal|editorial|academic|business|typewriter|letter] [--goal <words>]`
+- `prefill docs update <id> [--name <name>] [--body <md|-|@file>] [--append <md|-|@file>] [--style <style>] [--goal <words>]`
+- `prefill docs export <id> <outPath> [--format md|docx]`
+- `prefill docs trash <id>` / `delete <id>`
+
+### 7. Sheets (`prefill sheets`)
+- `prefill sheets list [--parent <id>] [--starred] [--trash] [--search <q>]`
+- `prefill sheets create <name> [--parent <id>] [--from-csv <path>] [--from-xlsx <path>]`
+- `prefill sheets info <id>`
+- `prefill sheets read <id> [--sheet <name|index>] [--range A1:Z50]`
+- `prefill sheets set <id> <cell> <valueOrFormula> [--sheet <name|index>]` (evaluates formulas via IronCalc WASM, e.g. `=SUM(B2:B10)`)
+- `prefill sheets set-range <id> <startCell> --values <json2d|-|@file> [--sheet <name|index>]`
+- `prefill sheets sheet <add <id> <name>|rename <id> <sheet> <newName>>`
+- `prefill sheets export <id> <outPath> [--format csv|xlsx|json] [--sheet <name|index>] [--range A1:Z50]`
+- `prefill sheets trash <id>` / `delete <id>`
+
+### 8. Books (`prefill books`)
+- `prefill books list [--collection <name>] [--finished true|false] [--hidden true|false] [--search <q>]`
+- `prefill books get <idOrFileKey>`
+- `prefill books add <filePath> [--title <t>] [--author <a>] [--collections <csv>]`
+- `prefill books read <idOrFileKey> [--page <n>] [--toc]` (extracts EPUB chapters/TOC or PDF page text headlessly)
+- `prefill books progress <idOrFileKey> [--page <n>] [--offset <0..1>] [--total <n>] [--finished true|false]`
+- `prefill books update <idOrFileKey> [--title <t>] [--author <a>] [--collections <csv>] [--hidden true|false]`
+- `prefill books marks <list|add|update|delete> <idOrFileKey> [markId] [--page <n>] [--kind <k>] [--quote <q>] [--note <n>] [--color <hex>] [--tags <csv>]`
+- `prefill books export-notes <idOrFileKey> [--format md|json] [--out <path>]`
