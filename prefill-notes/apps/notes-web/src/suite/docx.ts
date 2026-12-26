@@ -26,7 +26,14 @@ function textRuns(text: string, marks: Mark[] = []): { xml: string; link?: strin
   return { xml: `<w:r>${rPr}${body}</w:r>`, link };
 }
 
-function buildDocument(title: string, root: JSONContent) {
+type Preview = { png: Uint8Array; width: number; height: number };
+export type DocxEmbed =
+  | { type: "attachment"; name: string; image?: Preview }
+  | { type: "sheetEmbed"; name: string; rows?: string[][] };
+
+function buildDocument(title: string, root: JSONContent, embeds: ReadonlyMap<string, DocxEmbed>) {
+  const media = new Map<Preview, { id: string; path: string }>();
+  let drawingId = 0;
   const links: { id: string; href: string }[] = [];
   let nextId = 3; // rId1 = styles.xml, rId2 = numbering.xml
   const relFor = (href: string) => {
@@ -36,6 +43,28 @@ function buildDocument(title: string, root: JSONContent) {
     links.push({ id, href });
     return id;
   };
+
+  function picture(image: Preview, name: string): string {
+    let part = media.get(image);
+    if (!part) {
+      part = { id: `rId${nextId++}`, path: `media/image${media.size + 1}.png` };
+      media.set(image, part);
+    }
+    // Fit the preview inside the page, in English Metric Units (96 dpi).
+    const scale = Math.min(1, 560 / image.width, 760 / image.height) * 9525;
+    const size = `cx="${Math.round(image.width * scale)}" cy="${Math.round(image.height * scale)}"`;
+    const id = ++drawingId;
+    return (
+      '<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      `<wp:extent ${size}/><wp:docPr id="${id}" name="Preview ${id}" descr="${attr(name)}"/>` +
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>' +
+      `<pic:nvPicPr><pic:cNvPr id="${id}" name="${attr(name)}"/><pic:cNvPicPr/></pic:nvPicPr>` +
+      `<pic:blipFill><a:blip r:embed="${part.id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
+      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+    );
+  }
 
   function inline(nodes: Node[] = []): string {
     return nodes
@@ -79,6 +108,31 @@ function buildDocument(title: string, root: JSONContent) {
     for (const node of nodes) {
       const children = (node.content ?? []) as Node[];
       switch (node.type) {
+        case "attachment":
+        case "sheetEmbed": {
+          const embed = embeds.get(node.attrs?.id);
+          if (!embed || embed.type !== node.type) {
+            out += paragraph([{ type: "text", text: node.type === "attachment" ? "Attachment unavailable" : "Spreadsheet unavailable" }]);
+          } else if (embed.type === "attachment") {
+            const text = `Attachment: ${embed.name} (${embed.image ? "image preview" : "file not included"})`;
+            out += paragraph([{ type: "text", text }]);
+            if (embed.image) out += picture(embed.image, embed.name);
+          } else {
+            const text = `Spreadsheet: ${embed.name} (${embed.rows?.length ? "static excerpt" : "preview unavailable"})`;
+            out += paragraph([{ type: "text", text }]);
+            if (embed.rows?.length) {
+              const content = embed.rows.map((row) => ({
+                type: "tableRow",
+                content: row.map((text) => ({
+                  type: "tableCell",
+                  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+                })),
+              }));
+              out += blocks([{ type: "table", content }]);
+            }
+          }
+          break;
+        }
         case "paragraph":
           out += paragraph(children, {
             style: ctx.quote ? "Quote" : undefined,
@@ -107,6 +161,8 @@ function buildDocument(title: string, root: JSONContent) {
                   level,
                   align: typeof child.attrs?.textAlign === "string" ? child.attrs.textAlign : undefined,
                 });
+              } else if (child.type === "attachment" || child.type === "sheetEmbed") {
+                out += blocks([child], ctx);
               } else if (child.type === "bulletList" || child.type === "orderedList") {
                 out += blocks([child], { ...ctx, listLevel: level + 1 });
               }
@@ -183,8 +239,11 @@ function buildDocument(title: string, root: JSONContent) {
           `<Relationship Id="${l.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${attr(l.href)}" TargetMode="External"/>`,
       )
       .join("") +
+    [...media.values()]
+      .map(({ id, path }) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${path}"/>`)
+      .join("") +
     "</Relationships>";
-  return { documentXml, relsXml };
+  return { documentXml, relsXml, media };
 }
 
 function stylesXml(): string {
@@ -249,8 +308,8 @@ function numberingXml(): string {
 }
 
 /** Build a Word .docx file from a Tiptap JSON document, with the page title as the title. */
-export function docxBlob(title: string, root: JSONContent): Blob {
-  const { documentXml, relsXml } = buildDocument(title, root);
+export function docxBlob(title: string, root: JSONContent, embeds: ReadonlyMap<string, DocxEmbed> = new Map()): Blob {
+  const { documentXml, relsXml, media } = buildDocument(title, root, embeds);
   const zip = zipWriter();
   const enc = new TextEncoder();
   const now = new Date();
@@ -262,6 +321,7 @@ export function docxBlob(title: string, root: JSONContent): Blob {
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
+        (media.size ? '<Default Extension="png" ContentType="image/png"/>' : "") +
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
         '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
@@ -310,5 +370,6 @@ export function docxBlob(title: string, root: JSONContent): Blob {
     ),
     now,
   );
+  for (const [image, part] of media) zip.add(`word/${part.path}`, image.png, now);
   return new Blob([zip.finish()], { type: DOCX_MIME });
 }

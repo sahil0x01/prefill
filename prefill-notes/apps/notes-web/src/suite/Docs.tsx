@@ -13,8 +13,8 @@ import { fileKind } from "../notes/files";
 import { usePhone } from "../device";
 import { modKey } from "../platform";
 import { base64ToBytes, type SharedAttachment } from "./share";
-import { download, isFile, type Data, type Item } from "./storage";
-import { docxBlob } from "./docx";
+import { bytes, download, isFile, type Data, type Item } from "./storage";
+import { docxBlob, type DocxEmbed } from "./docx";
 import { docDate } from "./docs-date";
 import { CodeBlockCopy } from "./code-block-copy";
 import { AttachmentErrorNotice, useAttachmentImage, useSheetPreview } from "./bits";
@@ -25,15 +25,86 @@ type AttachmentRender = (id: string, opts: { editable: boolean; selected: boolea
 const AttachmentContext = createContext<AttachmentRender | null>(null);
 const ItemsContext = createContext<Item[]>([]);
 
-/** Every attachment or live sheet id in a document, for Drive's "used in" links. */
-function embedIds(doc: JSONContent): string[] {
+/** Unique attachment or live sheet ids for Drive links and Word downloads. */
+function embedIds(doc: JSONContent, kind?: DocxEmbed["type"]): string[] {
   const out = new Set<string>();
   const walk = (n: JSONContent) => {
-    if ((n.type === "attachment" || n.type === "sheetEmbed") && typeof n.attrs?.id === "string" && n.attrs.id) out.add(n.attrs.id);
+    const matches = kind ? n.type === kind : n.type === "attachment" || n.type === "sheetEmbed";
+    if (matches && typeof n.attrs?.id === "string" && n.attrs.id) out.add(n.attrs.id);
     n.content?.forEach(walk);
   };
   walk(doc);
   return [...out];
+}
+
+const sheetPreviewRows = 24;
+const sheetPreviewCols = 8;
+
+function sheetRows(rows: string[][]) {
+  const rawRows = rows.filter((r) => r.some((c) => c.trim() !== ""));
+  let cols = 1;
+  for (const row of rawRows) {
+    row.forEach((cell, i) => {
+      if (cell.trim()) cols = Math.max(cols, i + 1);
+    });
+  }
+  return rawRows.map((r) => r.slice(0, cols));
+}
+
+async function imagePreview(data: Uint8Array, mime: string) {
+  const bitmap = await createImageBitmap(new Blob([data as BlobPart], { type: mime }));
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1120 / bitmap.width, 1520 / bitmap.height);
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (png) return { png: new Uint8Array(await png.arrayBuffer()), width: canvas.width, height: canvas.height };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function downloadWord(name: string, doc: JSONContent, source: { items: Item[] } | { attachments?: Record<string, SharedAttachment> }) {
+  const embeds = new Map<string, DocxEmbed>();
+  const attachments = "attachments" in source ? source.attachments : undefined;
+  // A shared snapshot can only use its bundled files, never the viewer's Drive.
+  for (const id of embedIds(doc, "attachment")) {
+    const item = "items" in source ? source.items.find((i) => i.id === id && isFile(i) && !i.data.driveTrash) : undefined;
+    const shared = attachments && Object.hasOwn(attachments, id) ? attachments[id] : undefined;
+    const file = shared ?? item?.data;
+    if (!file?.name) continue;
+    const embed: DocxEmbed = { type: "attachment", name: file.name };
+    embeds.set(id, embed);
+    const mime = file.mime ?? "";
+    if (fileKind(mime, file.name) !== "image") continue;
+    try {
+      if (item) embed.image = await imagePreview(await bytes(item), mime);
+      else if (shared) embed.image = await imagePreview(base64ToBytes(shared.data), mime);
+    } catch {
+      // Keep the filename even when the file cannot be read or decoded.
+    }
+  }
+  if ("items" in source) {
+    for (const id of embedIds(doc, "sheetEmbed")) {
+      const data = source.items.find((i) => i.id === id)?.data;
+      if (data?.type !== "sheets" || data.driveTrash) continue;
+      const embed: DocxEmbed = { type: "sheetEmbed", name: data.name };
+      embeds.set(id, embed);
+      if (!data.ironcalc && !data.tabs?.length) continue;
+      try {
+        const { workbookPreview } = await import("./workbook");
+        const preview = await workbookPreview({ ironcalc: data.ironcalc, tabs: data.tabs }, sheetPreviewRows, sheetPreviewCols);
+        embed.rows = sheetRows(preview.rows);
+      } catch {
+        // Leave a named placeholder if the workbook is unavailable.
+      }
+    }
+  }
+  download(name + ".docx", docxBlob(name, doc, embeds));
 }
 
 function AttachmentView({ node, selected, deleteNode, editor }: ReactNodeViewProps) {
@@ -146,7 +217,7 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
   const items = useContext(ItemsContext);
   const id = String(node.attrs.id ?? "");
   const item = items.find((i) => i.id === id);
-  const preview = useSheetPreview(item?.data, item?.version, 24, 8);
+  const preview = useSheetPreview(item?.data, item?.version, sheetPreviewRows, sheetPreviewCols);
   const live = editor.isEditable;
   const phone = usePhone();
   const [mode, setMode] = useState<"table" | "cards">(phone ? "cards" : "table");
@@ -156,10 +227,7 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
     if (mode === "table" && preview) setScrollHint(phone);
   }, [mode, preview, phone]);
   const ready = preview && item && !item.data.driveTrash;
-  // Trailing empty rows and columns from the preview grid are dropped so counts match the sheet.
-  const rawRows = preview ? preview.rows.filter((r) => r.some((c) => c.trim() !== "")) : [];
-  const cols = Math.max(1, ...rawRows.map((r) => { let last = 0; r.forEach((c, i) => { if (c.trim() !== "") last = i + 1; }); return last; }));
-  const rows = rawRows.map((r) => r.slice(0, cols));
+  const rows = preview ? sheetRows(preview.rows) : [];
   const shownRows = Math.min(rows.length, 7);
   return (
     <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
@@ -875,7 +943,7 @@ export function Docs({
   const exportMenu = (
     <div className="doc-menu" role="menu" aria-label="File">
       <div className="doc-menu-label">Download</div>
-      <button type="button" role="menuitem" onClick={() => (download(data.name + ".docx", docxBlob(data.name, editor.getJSON())), setMenu(null))}>
+      <button type="button" role="menuitem" onClick={() => { setMenu(null); void downloadWord(data.name, editor.getJSON(), { items }); }}>
         Word document (.docx)
       </button>
       <button type="button" role="menuitem" onClick={() => (download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" })), setMenu(null))}>
@@ -1198,7 +1266,7 @@ export function DocsView({
     <AttachmentContext.Provider value={renderAttachment}>
       <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
         <span className="view-badge">Read only</span>
-        <button type="button" title="Download Word document (.docx)" onClick={() => download(data.name + ".docx", docxBlob(data.name, editor.getJSON()))}>
+        <button type="button" title="Download Word document (.docx)" onClick={() => void downloadWord(data.name, editor.getJSON(), { attachments: data.attachments })}>
           Download DOCX
         </button>
         <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>

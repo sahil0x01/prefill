@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { docxBlob } from "./docx.ts";
+import { docxBlob, type DocxEmbed } from "./docx.ts";
 
-test("DOCX download is a valid Word archive with formatting, lists, tables and links", async () => {
+test("DOCX download is a valid Word archive with formatting, lists, tables and links", async (t) => {
   const doc = {
     type: "doc",
     content: [
@@ -60,10 +60,8 @@ test("DOCX download is a valid Word archive with formatting, lists, tables and l
   };
   const blob = docxBlob("Q1 launch brief", doc);
   assert.equal(blob.type, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-  const path = join(mkdtempSync(join(tmpdir(), "docx-")), "a.docx");
-  writeFileSync(path, new Uint8Array(await blob.arrayBuffer()));
-  assert.match(execFileSync("unzip", ["-t", path], { encoding: "utf8" }), /No errors/);
-  const xml = execFileSync("unzip", ["-p", path, "word/document.xml"], { encoding: "utf8" });
+  const read = await archive(t, blob);
+  const xml = read("word/document.xml");
   assert.match(xml, /w:val="Title"/);
   assert.match(xml, /Q1 launch brief/);
   assert.match(xml, /w:val="Heading1"/);
@@ -73,6 +71,53 @@ test("DOCX download is a valid Word archive with formatting, lists, tables and l
   assert.match(xml, /line one<\/w:t><w:br\/><w:t xml:space="preserve">line two/);
   assert.match(xml, /<w:tbl>/);
   assert.match(xml, /&amp; peace &lt;of mind&gt;\./);
-  const rels = execFileSync("unzip", ["-p", path, "word/_rels/document.xml.rels"], { encoding: "utf8" });
+  const rels = read("word/_rels/document.xml.rels");
   assert.match(rels, /Target="https:\/\/example\.com\/\?a=1&amp;b=2" TargetMode="External"/);
+});
+
+async function archive(t: TestContext, blob: Blob) {
+  const dir = mkdtempSync(join(tmpdir(), "docx-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const path = join(dir, "export.docx");
+  writeFileSync(path, new Uint8Array(await blob.arrayBuffer()));
+  assert.match(execFileSync("unzip", ["-t", path], { encoding: "utf8" }), /No errors/);
+  return (part: string, encoding: BufferEncoding = "utf8") => execFileSync("unzip", ["-p", path, part], { encoding });
+}
+
+test("Word keeps repeated image previews and a static sheet in document order", async (t) => {
+  const image = { type: "attachment", attrs: { id: "private-image" } };
+  const sheet = { type: "sheetEmbed", attrs: { id: "private-sheet" } };
+  const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  const doc = { type: "doc", content: [paragraph("Before"), image, sheet, image, paragraph("After")] };
+  const read = await archive(t, docxBlob("Report", doc, new Map<string, DocxEmbed>([
+    ["private-image", { type: "attachment", name: "A & B.png", image: { png, width: 1, height: 1 } }],
+    ["private-sheet", { type: "sheetEmbed", name: "Budget", rows: [["Fruit", "Price"], ["Pears", "<5"]] }],
+  ])));
+  const xml = read("word/document.xml");
+  assert.match(xml, /Before.*A &amp; B.png.*<w:drawing>.*Budget.*<w:tbl>.*Pears.*&lt;5.*A &amp; B.png.*<w:drawing>.*After/s);
+  assert.equal(new Set([...xml.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).size, 2);
+  const rels = read("word/_rels/document.xml.rels");
+  assert.equal(rels.match(/relationships\/image"/g)?.length, 1);
+  assert.match(rels, /Target="media\/image1.png"/);
+  assert.equal(read("word/media/image1.png", "base64"), png.toString("base64"));
+  assert.match(read("[[]Content_Types].xml"), /image\/png/);
+  assert.doesNotMatch(xml + rels, /private-|TargetMode="External"/);
+});
+
+test("Word labels unavailable blocks even without surrounding paragraphs", async (t) => {
+  for (const type of ["sheetEmbed", "attachment"]) {
+    const doc = { type: "doc", content: [{ type, attrs: { id: "private-record", url: "https://example.org/private-link" } }] };
+    const read = await archive(t, docxBlob("", doc));
+    const xml = read("word/document.xml");
+    assert.match(xml, type === "attachment" ? /Attachment unavailable/ : /Spreadsheet unavailable/);
+    assert.doesNotMatch(xml + read("word/_rels/document.xml.rels"), /private-/);
+  }
+});
+
+test("Word names files without previews and never substitutes one embed kind for another", async (t) => {
+  const attrs = { id: "file-id" };
+  const doc = { type: "doc", content: [{ type: "attachment", attrs }, { type: "sheetEmbed", attrs }] };
+  const read = await archive(t, docxBlob("", doc, new Map([["file-id", { type: "attachment", name: "Plan.pdf" }]])));
+  assert.match(read("word/document.xml"), /Plan.pdf.*not included.*Spreadsheet unavailable/s);
 });
