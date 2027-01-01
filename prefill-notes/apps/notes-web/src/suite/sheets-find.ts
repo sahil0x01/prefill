@@ -1,5 +1,6 @@
 import type { Model } from "@ironcalc/wasm-xlsx";
 import { col } from "./grid.ts";
+import { isDateTimeFormat } from "./viz.ts";
 import { populatedCells } from "./workbook.ts";
 
 export interface FindOptions {
@@ -171,33 +172,90 @@ export function activeFormulaFunction(text: string): string | null {
   return outerFn;
 }
 
+const FORMAT_PLACEHOLDER_RE = /^([#0](?:[#0,]*[#0])?)(?:\.(0+))?/;
+
+function splitFormatSections(fmt: string): string[] {
+  const sections: string[] = [];
+  let start = 0;
+  let inQuotes = false;
+  let inBrackets = false;
+  for (let i = 0; i < fmt.length; i++) {
+    const ch = fmt[i];
+    if (inQuotes) {
+      if (ch === '"') inQuotes = false;
+      continue;
+    }
+    if (ch === "\\" || ch === "_" || ch === "*") {
+      i++;
+      continue;
+    }
+    if (inBrackets) {
+      if (ch === "]") inBrackets = false;
+      continue;
+    }
+    if (ch === '"') inQuotes = true;
+    else if (ch === "[") inBrackets = true;
+    else if (ch === ";") {
+      sections.push(fmt.slice(start, i));
+      start = i + 1;
+    }
+  }
+  sections.push(fmt.slice(start));
+  return sections;
+}
+
+function findPlaceholderRange(
+  section: string,
+): { start: number; end: number; intPart: string; decimals: number } | null {
+  let i = 0;
+  while (i < section.length) {
+    const ch = section[i];
+    if (ch === '"') {
+      i++;
+      while (i < section.length && section[i] !== '"') i++;
+      i++;
+      continue;
+    }
+    if (ch === "\\" || ch === "_" || ch === "*") {
+      i += 2;
+      continue;
+    }
+    if (ch === "[") {
+      i++;
+      while (i < section.length && section[i] !== "]") i++;
+      i++;
+      continue;
+    }
+    if (ch === "#" || ch === "0") {
+      const m = FORMAT_PLACEHOLDER_RE.exec(section.slice(i));
+      if (m) {
+        return { start: i, end: i + m[0].length, intPart: m[1], decimals: m[2]?.length ?? 0 };
+      }
+    }
+    i++;
+  }
+  return null;
+}
+
 /** Step decimal places up (+1) or down (-1) for an Excel/IronCalc number format string. */
 export function stepNumberFormatDecimals(numFmt: string, delta: 1 | -1): string {
   const fmt = numFmt || "general";
   if (/^general$/i.test(fmt)) {
     return delta > 0 ? "0.0" : "0";
   }
-  // Percentage formats
-  if (fmt.includes("%")) {
-    const m = /0(?:\.(0+))?%/.exec(fmt);
-    const cur = m?.[1]?.length ?? 0;
-    const next = Math.max(0, Math.min(8, cur + delta));
-    return next === 0 ? "0%" : `0.${"0".repeat(next)}%`;
+  if (isDateTimeFormat(fmt)) {
+    return fmt;
   }
-  // Scientific
-  if (/E\+00/i.test(fmt)) {
-    const m = /0(?:\.(0+))?E\+00/i.exec(fmt);
-    const cur = m?.[1]?.length ?? 0;
-    const next = Math.max(0, Math.min(8, cur + delta));
-    return next === 0 ? "0E+00" : `0.${"0".repeat(next)}E+00`;
-  }
-  // Currency or plain grouped numbers
-  const currencyMatch = /^"([^"]+)"/.exec(fmt);
-  const decMatch = /[#0]\.(0+)/.exec(fmt);
-  const cur = decMatch?.[1]?.length ?? 0;
-  const next = Math.max(0, Math.min(8, cur + delta));
+  const sections = splitFormatSections(fmt);
+  const firstMatch = sections.map(findPlaceholderRange).find((m) => m !== null);
+  if (!firstMatch) return fmt;
+  const next = Math.max(0, Math.min(8, firstMatch.decimals + delta));
   const dec = next === 0 ? "" : `.${"0".repeat(next)}`;
-  if (currencyMatch) return `"${currencyMatch[1]}"#,##0${dec}`;
-  if (fmt.includes(",")) return `#,##0${dec}`;
-  return `0${dec}`;
+  return sections
+    .map((section) => {
+      const match = findPlaceholderRange(section);
+      if (!match) return section;
+      return `${section.slice(0, match.start)}${match.intPart}${dec}${section.slice(match.end)}`;
+    })
+    .join(";");
 }
