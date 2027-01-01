@@ -24,7 +24,7 @@
   const chapters = [...document.querySelectorAll('.chapter')];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const HOME_RETURN = 57; // Closing card
-  const TOUR_LENGTH = 60;
+  const TOUR_LENGTH = 120;
 
   if (video) {
     const clock = document.getElementById('tour-clock');
@@ -63,11 +63,16 @@
       for (const el of railItems) el.classList.toggle('is-live', el.dataset.app === id);
     };
 
-    const sync = () => {
-      const t = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    const duration = () => (Number.isFinite(video.duration) && video.duration > 0 ? video.duration : TOUR_LENGTH);
+
+    const render = (t) => {
       setActive(chapterAt(t));
-      if (clock) clock.textContent = mmss(t);
-      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (t / TOUR_LENGTH) * 100))}%`;
+      if (clock) clock.textContent = `${mmss(t)} / ${mmss(duration())}`;
+      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (t / duration()) * 100))}%`;
+    };
+
+    const sync = () => {
+      render(Number.isFinite(video.currentTime) ? video.currentTime : 0);
     };
 
     const syncToggle = () => {
@@ -119,9 +124,7 @@
     };
     const seekTo = async (start, shouldPlay) => {
       const target = Math.max(0, start + 0.01);
-      setActive(chapterAt(start + 0.01));
-      if (clock) clock.textContent = mmss(target);
-      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (target / TOUR_LENGTH) * 100))}%`;
+      render(target);
       if (canSeekTo(target)) {
         try { video.currentTime = target; } catch {}
         if (shouldPlay) play();

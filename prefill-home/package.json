@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "scripts": {
+    "test": "node --test test/tour-clock.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
