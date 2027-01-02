@@ -105,12 +105,22 @@ Press Ctrl-C to stop the server. Run `docker stop prefill-monorepo-preview-19405
 
 ## Headless CLI & AI Agents
 
-All 7 apps (Tasks, Notes, Journal, Drive, Docs, Sheets and Books) work headlessly through [`@prefill/cli`](prefill-cli/README.md). Encryption and decryption stay on your device with the same zero-knowledge vault as the web apps.
+Install with Homebrew or npm (Node.js 24+ for npm).
 
 ```sh
-pnpm cli schema --json
-pnpm cli auth login --url https://prefill.here --email you@example.com --password-stdin
-pnpm cli tasks create "Ship release tomorrow 9am #launch !3" --quick --json
+brew install sahil0x01/tap/pf
+# or
+npm install -g https://github.com/sahil0x01/prefill/releases/download/cli-v0.1.0/prefill-cli-0.1.0.tgz
+```
+
+Both commands install `pf` and `prefill`. Check for a conflicting `pf` executable before installing. The npm package named `pf` is unrelated.
+
+All 7 apps (Tasks, Notes, Journal, Drive, Docs, Sheets and Books) work headlessly through [`prefill-cli`](prefill-cli/README.md). Encryption and decryption stay on your device with the same zero-knowledge vault as the web apps.
+
+```sh
+pf schema --json
+pf auth login --url https://prefill.here --email you@example.com --password-stdin
+pf tasks create "Ship release tomorrow 9am #launch !3" --quick --json
 ```
 
 - **Agent Skill**: installable from [`skills/prefill/SKILL.md`](skills/prefill/SKILL.md) (`npx skills add sahil0x01/prefill`)

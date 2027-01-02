@@ -2,7 +2,7 @@
 
 Prefill is an open-source, zero-knowledge encrypted suite of 7 products (**Tasks, Notes, Journal, Drive, Docs, Sheets, Books**) under one account.
 
-## Headless CLI (`@prefill/cli`)
+## Headless CLI (`prefill-cli`)
 
 All 7 products are usable headlessly by AI agents through `prefill-cli/` (client-side E2EE using `libsodium-wrappers-sumo` — the server never sees plaintext).
 

@@ -1,16 +1,17 @@
 {
-  "name": "@prefill/cli",
+  "name": "prefill-cli",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Headless E2EE CLI for all 7 Prefill products (Tasks, Notes, Journal, Drive, Docs, Sheets, Books)",
   "bin": {
-    "prefill": "./bin/prefill.mjs"
+    "prefill": "dist/prefill.mjs",
+    "pf": "dist/prefill.mjs"
   },
   "scripts": {
     "test": "node --test src/test/unit.test.ts",
     "test:e2e": "node --test src/test/e2e.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "esbuild bin/prefill.mjs --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/prefill.mjs && node -e \"require('node:fs').copyFileSync('../LICENSE','dist/LICENSE')\""
   },
   "dependencies": {
     "@ironcalc/wasm-xlsx": "0.9.1",
@@ -25,7 +26,20 @@
   "devDependencies": {
     "@types/libsodium-wrappers-sumo": "^0.7.8",
     "@types/node": "^26.6.11",
+    "esbuild": "0.28.1",
     "typescript": "^7.0.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "files": [
+    "dist/prefill.mjs",
+    "dist/LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sahil0x01/prefill.git",
+    "directory": "prefill-cli"
+  }
 }

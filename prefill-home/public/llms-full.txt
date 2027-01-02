@@ -1,7 +1,7 @@
 # prefill — Full Reference for AI Agents & Automation
 
 > Prefill is an open-source, zero-knowledge suite of 7 end-to-end encrypted apps under one account: **Tasks, Notes, Journal, Drive, Docs, Sheets, and Books**.
-> Because the server stores ciphertext only, AI agents interact with Prefill through the client-side headless CLI (`@prefill/cli` / `prefill`), which derives and unwraps the user's keys locally using the exact same `libsodium` Argon2id + XChaCha20-Poly1305 vault as the web apps.
+> Because the server stores ciphertext only, AI agents interact with Prefill through the client-side headless CLI (`prefill-cli` / `prefill`), which derives and unwraps the user's keys locally using the exact same `libsodium` Argon2id + XChaCha20-Poly1305 vault as the web apps.
 
 - Live site: https://prefill.here/
 - Monorepo: https://github.com/sahil0x01/prefill

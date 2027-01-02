@@ -1,4 +1,4 @@
-# `@prefill/cli` — Headless E2EE CLI for All 7 Prefill Products
+# `prefill-cli` — Headless E2EE CLI for All 7 Prefill Products
 
 `prefill` gives AI agents and scripts full, zero-knowledge, end-to-end encrypted access to every Prefill product from the command line:
 
@@ -12,21 +12,31 @@
 
 ## Quickstart
 
+Install with Homebrew or npm (Node.js 24+ for npm).
+
+```sh
+brew install sahil0x01/tap/pf
+# or
+npm install -g https://github.com/sahil0x01/prefill/releases/download/cli-v0.1.0/prefill-cli-0.1.0.tgz
+```
+
+Both commands install `pf` and `prefill`. Check for a conflicting `pf` executable before installing. The npm package named `pf` is unrelated.
+
 ```bash
 # 1. Sign in (or create an account on a local preview instance)
-pnpm cli auth login --url https://prefill.here --email you@example.com --password-stdin
+pf auth login --url https://prefill.here --email you@example.com --password-stdin
 
 # 2. Discover every command & flag as JSON (ideal for AI agents)
-pnpm cli schema --json
+pf schema --json
 
 # 3. Use any of the 7 products
-pnpm cli tasks create "Ship v1 tomorrow 9am #launch !3" --quick --json
-pnpm cli notes create "Launch Checklist" --body "# Launch\n- [ ] Verify CLI" --json
-pnpm cli journal write today --body "Shipped headless CLI for all 7 products." --mood bright --json
-pnpm cli drive upload ./report.pdf --json
-pnpm cli docs create "Architecture Brief" --body "# Overview\nEnd-to-end encrypted." --json
-pnpm cli sheets create "Budget" --json
-pnpm cli books list --json
+pf tasks create "Ship v1 tomorrow 9am #launch !3" --quick --json
+pf notes create "Launch Checklist" --body "# Launch\n- [ ] Verify CLI" --json
+pf journal write today --body "Shipped headless CLI for all 7 products." --mood bright --json
+pf drive upload ./report.pdf --json
+pf docs create "Architecture Brief" --body "# Overview\nEnd-to-end encrypted." --json
+pf sheets create "Budget" --json
+pf books list --json
 ```
 
 ## Authentication & Zero-Knowledge E2EE

@@ -15,7 +15,7 @@
 
 ## Headless CLI (for AI agents & automation)
 
-All 7 products work headlessly through `@prefill/cli` (`prefill`), performing client-side end-to-end encryption locally so the server stays zero-knowledge.
+All 7 products work headlessly through `prefill-cli` (`prefill`), performing client-side end-to-end encryption locally so the server stays zero-knowledge.
 
 - Full agent reference: [llms-full.txt](https://prefill.here/llms-full.txt)
 - Machine-readable command schema: [prefill-cli.json](https://prefill.here/.well-known/prefill-cli.json)
