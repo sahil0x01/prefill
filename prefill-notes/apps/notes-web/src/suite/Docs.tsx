@@ -1,12 +1,13 @@
 import { SharedAttachmentView } from "./docs-attachments";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import { type SharedAttachment } from "./share";
+import type { SharedSheet } from "./share-sheets";
 import { download } from "./storage";
 import "./docs-polish.css";
 
 import { downloadWord } from "./docs-io";
 import { DEFAULT_PAGE_SETUP, pageSheetStyle, type PageSetup } from "./docs-page-setup";
-import { AttachmentContext, ItemsContext, type AttachmentRender } from "./docs-context";
+import { AttachmentContext, ItemsContext, SharedSheetsContext, type AttachmentRender } from "./docs-context";
 import { baseExtensions } from "./docs-extensions";
 
 
@@ -57,6 +58,7 @@ export function DocsView({
     docStyle?: string;
     pageSetup?: PageSetup;
     attachments?: Record<string, SharedAttachment>;
+    sheets?: Record<string, SharedSheet>;
   };
 }) {
   const editor = useEditor({
@@ -74,7 +76,7 @@ export function DocsView({
     <AttachmentContext.Provider value={renderAttachment}>
       <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
         <span className="view-badge">Read only</span>
-        <button type="button" title="Download Word document (.docx)" onClick={() => void downloadWord(data.name, editor.getJSON(), { attachments: data.attachments })}>
+        <button type="button" title="Download Word document (.docx)" onClick={() => void downloadWord(data.name, editor.getJSON(), { attachments: data.attachments, sheets: data.sheets })}>
           Download DOCX
         </button>
         <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
@@ -88,7 +90,9 @@ export function DocsView({
         <div className="doc-sheet doc-view-sheet" style={pageSheetStyle(pageSetup)}>
           <article className={`doc-style-${docStyle}`}>
             <h1 className="doc-view-title">{data.name}</h1>
-            <EditorContent editor={editor} />
+            <SharedSheetsContext.Provider value={data.sheets ?? {}}>
+              <EditorContent editor={editor} />
+            </SharedSheetsContext.Provider>
           </article>
         </div>
       </section>

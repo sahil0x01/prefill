@@ -1,22 +1,12 @@
 import type { JSONContent } from "@tiptap/react";
 import { fileKind } from "../notes/files";
 import { base64ToBytes, type SharedAttachment } from "./share";
+import type { SharedSheet } from "./share-sheets";
 import { bytes, download, isFile, type Item } from "./storage";
 import { docxBlob, type DocxEmbed } from "./docx";
 import { sheetPreviewRows, sheetPreviewCols, sheetRows } from "./docs-context";
+import { embedIds } from "./docs-embeds";
 import { foldDocument } from "./product-motion";
-
-/** Unique attachment or live sheet ids for Drive links and Word downloads. */
-export function embedIds(doc: JSONContent, kind?: DocxEmbed["type"]): string[] {
-  const out = new Set<string>();
-  const walk = (n: JSONContent) => {
-    const matches = kind ? n.type === kind : n.type === "attachment" || n.type === "sheetEmbed";
-    if (matches && typeof n.attrs?.id === "string" && n.attrs.id) out.add(n.attrs.id);
-    n.content?.forEach(walk);
-  };
-  walk(doc);
-  return [...out];
-}
 
 async function imagePreview(data: Uint8Array, mime: string) {
   const bitmap = await createImageBitmap(new Blob([data as BlobPart], { type: mime }));
@@ -66,7 +56,7 @@ export async function fileToImageDataUrl(file: File): Promise<string> {
   }
 }
 
-export async function downloadWord(name: string, doc: JSONContent, source: { items: Item[] } | { attachments?: Record<string, SharedAttachment> }) {
+export async function downloadWord(name: string, doc: JSONContent, source: { items: Item[] } | { attachments?: Record<string, SharedAttachment>; sheets?: Record<string, SharedSheet> }) {
   const embeds = new Map<string, DocxEmbed>();
   const attachments = "attachments" in source ? source.attachments : undefined;
   for (const id of embedIds(doc, "attachment")) {
@@ -100,6 +90,8 @@ export async function downloadWord(name: string, doc: JSONContent, source: { ite
         // Leave a named placeholder if the workbook is unavailable.
       }
     }
+  } else {
+    for (const [id, { name, rows }] of Object.entries(source.sheets ?? {})) embeds.set(id, { type: "sheetEmbed", name, rows });
   }
   download(name + ".docx", docxBlob(name, doc, embeds));
   foldDocument();

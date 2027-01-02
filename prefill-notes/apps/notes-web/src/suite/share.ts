@@ -1,17 +1,18 @@
 import type { JSONContent } from "@tiptap/react";
 import { bytes, isFile, type Item } from "./storage";
 import type { Tab } from "./grid";
+import { snapshotSheets, type SharedSheet } from "./share-sheets";
 
 /** A view-only snapshot stored encrypted under a share key. */
 export type SharedAttachment = { name: string; mime: string; size: number; data: string };
 export type SharePayload =
-  | { kind: "docs"; name: string; document?: JSONContent; body?: string; updated?: number; attachments?: Record<string, SharedAttachment> }
+  | { kind: "docs"; name: string; document?: JSONContent; body?: string; updated?: number; attachments?: Record<string, SharedAttachment>; sheets?: Record<string, SharedSheet> }
   | { kind: "sheets"; name: string; ironcalc?: string; tabs?: Tab[]; updated?: number }
   | { kind: "file"; name: string; mime: string; size: number; data: string; updated?: number };
 
 /** Shared Drive files are carried in the encrypted share record; keep them to a sane size. */
 export const MAX_SHARE_FILE_BYTES = 25 * 1024 * 1024;
-const MAX_SHARE_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+const MAX_SHARE_EMBED_BYTES = 20 * 1024 * 1024;
 
 /** Ids of inline attachment nodes in a Docs document, in document order. */
 export function attachmentIds(doc: JSONContent | undefined): string[] {
@@ -44,15 +45,16 @@ export async function buildSharePayload(item: Item, items: Item[] = []): Promise
   const updated = d.updated ?? d.created;
   if (d.type === "docs") {
     const attachments: Record<string, SharedAttachment> = {};
-    let total = 0;
+    const sheets = await snapshotSheets(d.document, items);
+    const tooLarge = () => new Error("Attachments and spreadsheets make this document too large to share as a view-only link. Remove or shrink them and try again.");
+    let total = new TextEncoder().encode(JSON.stringify(sheets)).length;
+    if (total > MAX_SHARE_EMBED_BYTES) throw tooLarge();
     for (const id of attachmentIds(d.document)) {
       const found = items.find((i) => i.id === id);
       if (!found || !isFile(found) || found.data.driveTrash) continue;
       const raw = await bytes(found);
       total += raw.length;
-      if (total > MAX_SHARE_ATTACHMENT_BYTES) {
-        throw new Error("Attachments make this document too large to share as a view-only link. Remove or shrink them and try again.");
-      }
+      if (total > MAX_SHARE_EMBED_BYTES) throw tooLarge();
       attachments[id] = {
         name: found.data.name || "Attachment",
         mime: found.data.mime || "",
@@ -67,6 +69,7 @@ export async function buildSharePayload(item: Item, items: Item[] = []): Promise
       body: d.body,
       updated,
       ...(Object.keys(attachments).length ? { attachments } : {}),
+      ...(Object.keys(sheets).length ? { sheets } : {}),
     };
   }
   if (d.type === "sheets") return { kind: "sheets", name: d.name || "Untitled spreadsheet", ironcalc: d.ironcalc, tabs: d.tabs, updated };

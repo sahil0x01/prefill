@@ -11,6 +11,7 @@ export function ShareDialogView({ c }: { c: ReturnType<typeof useShareDialogCont
     busy,
     cancelExpiryEditor,
     cancelOff,
+    changed,
     chooseMode,
     confirmOff,
     copyLink,
@@ -149,6 +150,11 @@ export function ShareDialogView({ c }: { c: ReturnType<typeof useShareDialogCont
                 </div>
 
                 <p className="share-note">Shared view is a snapshot. Update it after you edit.</p>
+                {changed.length > 0 && (
+                  <p className="share-note" role="status">
+                    {changed.map((name) => `“${name}”`).join(", ")} changed after the last update. People with the link still see the earlier tables.
+                  </p>
+                )}
                 <div className="share-row-actions">
                   <button
                     type="button"

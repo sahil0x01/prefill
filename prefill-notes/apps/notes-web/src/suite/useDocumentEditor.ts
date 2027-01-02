@@ -5,7 +5,8 @@ import { type Data, type Item } from "./storage";
 import { countCharacters, countWords } from "./word-count";
 import { normalizeLinkUrl } from "./docs-format";
 import { makeExtensions } from "./docs-extensions";
-import { embedIds, fileToImageDataUrl } from "./docs-io";
+import { embedIds } from "./docs-embeds";
+import { fileToImageDataUrl } from "./docs-io";
 import { motionElement } from "./product-motion";
 
 export function useDocumentEditor({ data, change, items, insertRef, setLinkPopDismissed, setImportError }: {
