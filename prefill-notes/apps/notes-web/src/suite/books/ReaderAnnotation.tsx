@@ -30,12 +30,12 @@ export function ReaderAnnotation({ c, source }: { c: ReturnType<typeof useReader
                     {active.quote && (
                       <button
                         onClick={() =>
-                          void navigator.clipboard.writeText(
-                            active.quote + " — " + title(item, book) + ", " + source.labels[active.page],
+                          void c.copyToClipboard(
+                            active.quote + " — " + title(item, book) + ", " + source.labels[active.page], "citation",
                           )
                         }
                       >
-                        Copy with citation
+                        {c.copyLabel("citation", "Copy with citation")}
                       </button>
                     )}
                     {active.segments?.length && active.kind !== "Note" ? (
@@ -109,10 +109,10 @@ export function ReaderAnnotation({ c, source }: { c: ReturnType<typeof useReader
                     )}
                     <button
                       onClick={() =>
-                        void navigator.clipboard.writeText(location.origin + "/books/read/" + file + "#" + active.id)
+                        void c.copyToClipboard(location.origin + "/books/read/" + file + "#" + active.id, "link")
                       }
                     >
-                      Copy passage link
+                      {c.copyLabel("link", "Copy passage link")}
                     </button>
                     <button
                       onClick={() => {

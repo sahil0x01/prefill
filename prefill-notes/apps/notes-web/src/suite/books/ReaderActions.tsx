@@ -62,7 +62,7 @@ export function ReaderActions({ c }: { c: ReturnType<typeof useReaderController>
               >
                 Extend selection
               </button>
-              <button onClick={() => void navigator.clipboard.writeText(selected.map((s) => s.quote).join(" "))}>Copy</button>
+              <button onClick={() => void c.copyToClipboard(selected.map((s) => s.quote).join(" "), "selection")}>{c.copyLabel("selection", "Copy")}</button>
               {swatches}
               <button onClick={clear}>Cancel</button>
             </div>

@@ -165,6 +165,7 @@ export function ReaderView({ c }: { c: ReturnType<typeof useReaderController> })
               <button onClick={() => accumulate([])}>Discard range</button>
             </div>
           )}
+          <div role="status" aria-live="polite" className={c.copyMessage ? "bk-line" : undefined}>{c.copyMessage}</div>
           <ReaderActions c={c} />
         </>
       )}

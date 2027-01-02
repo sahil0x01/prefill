@@ -1,3 +1,4 @@
+import { useReaderClipboard } from "./useReaderClipboard";
 import { useReaderState } from "./useReaderState";
 import { useReaderLayout } from "./useReaderLayout";
 import { useReaderMarks } from "./useReaderMarks";
@@ -50,7 +51,9 @@ export function useReaderController(props: ReaderProps) {
     ...navigation,
     ...shortcuts,
   });
+  const clipboard = useReaderClipboard();
   return {
+    ...clipboard,
     ...props,
     ...state,
     ...layout,
