@@ -204,6 +204,8 @@ test("sortRangeInPlace sorts numeric and text columns while preserving header an
   }
 });
 
+import "./sheets-sort.cases.ts";
+
 test("addView keeps header row pinned and gives the created sheet a clean name", () => {
   const model = openWorkbook({
     tabs: [
