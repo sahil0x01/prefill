@@ -64,7 +64,8 @@ function runTour() {
     URL,
     fetch: () => Promise.reject(new Error('unexpected fetch')),
   });
-  vm.runInContext(read('app.js'), context);
+  vm.runInContext(read('app-tour.js').replace('export function', 'function'), context);
+  context.setupTour({ video, chapters, railItems: [], reduceMotion: false });
   return { video, clock, progress, toggle, label, chapters };
 }
 
@@ -99,4 +100,13 @@ test('the tour clock stays correct through pause, chapter jumps and looping', ()
 test('index.html renders the clock beside the demo controls', () => {
   const html = read('index.html');
   assert.match(html, /<div class="tour__controls">[\s\S]*?id="tour-clock"[\s\S]*?id="tour-toggle"/);
+});
+
+test('uses actual duration even when the video is replaced', () => {
+  const tour = runTour();
+  tour.video.duration = 90;
+  tour.video.currentTime = 45;
+  tour.video.fire('durationchange');
+  assert.equal(tour.clock.textContent, '0:45 / 1:30');
+  assert.equal(tour.progress.style.width, '50%');
 });
