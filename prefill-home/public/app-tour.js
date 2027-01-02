@@ -1,6 +1,6 @@
 export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) {
-  const HOME_RETURN = 57; // Closing card
-  const TOUR_LENGTH = 60;
+  const CLOSING_SECONDS = 3; // Closing card
+  const TOUR_LENGTH = 120;
 
   if (video) {
     const clock = document.getElementById('tour-clock');
@@ -19,7 +19,7 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
     };
 
     const chapterAt = (t) => {
-      if (t >= HOME_RETURN) return 'home';
+      if (t >= duration() - CLOSING_SECONDS) return 'home';
       let id = 'home';
       for (const b of chapters) {
         const start = Number(b.dataset.start) || 0;
@@ -39,11 +39,16 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
       for (const el of railItems) el.classList.toggle('is-live', el.dataset.app === id);
     };
 
-    const sync = () => {
-      const t = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    const duration = () => (Number.isFinite(video.duration) && video.duration > 0 ? video.duration : TOUR_LENGTH);
+
+    const render = (t) => {
       setActive(chapterAt(t));
-      if (clock) clock.textContent = mmss(t);
-      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (t / TOUR_LENGTH) * 100))}%`;
+      if (clock) clock.textContent = `${mmss(t)} / ${mmss(duration())}`;
+      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (t / duration()) * 100))}%`;
+    };
+
+    const sync = () => {
+      render(Number.isFinite(video.currentTime) ? video.currentTime : 0);
     };
 
     const syncToggle = () => {
@@ -95,9 +100,7 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
     };
     const seekTo = async (start, shouldPlay) => {
       const target = Math.max(0, start + 0.01);
-      setActive(chapterAt(start + 0.01));
-      if (clock) clock.textContent = mmss(target);
-      if (progress) progress.style.width = `${Math.min(100, Math.max(0, (target / TOUR_LENGTH) * 100))}%`;
+      render(target);
       if (canSeekTo(target)) {
         try { video.currentTime = target; } catch {}
         if (shouldPlay) play();
@@ -164,6 +167,7 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
     });
     video.addEventListener('seeked', sync);
     video.addEventListener('timeupdate', sync);
+    video.addEventListener("durationchange", sync);
     video.addEventListener('loadedmetadata', sync);
     video.addEventListener('ended', sync);
 
