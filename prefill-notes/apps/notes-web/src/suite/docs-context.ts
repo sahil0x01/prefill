@@ -1,9 +1,12 @@
 import { createContext, type ReactNode } from "react";
 import type { Item } from "./storage";
+import type { SharedSheet } from "./share-sheets";
 
 export type AttachmentRender = (id: string, opts: { editable: boolean; selected: boolean; deleteNode: () => void }) => ReactNode;
 export const AttachmentContext = createContext<AttachmentRender | null>(null);
 export const ItemsContext = createContext<Item[]>([]);
+/** Tables bundled with a shared document; null while the document is open in its own account. */
+export const SharedSheetsContext = createContext<Record<string, SharedSheet> | null>(null);
 
 export const sheetPreviewRows = 24;
 export const sheetPreviewCols = 8;

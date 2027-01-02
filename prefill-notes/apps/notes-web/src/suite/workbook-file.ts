@@ -92,7 +92,8 @@ export async function workbookPreview(data: WorkbookData, maxRows = 7, maxCols =
         rows.push(row);
       }
     }
-    return { rows, totalRows: lastRow, totalCols: cols, sheets: model.getWorksheetsProperties().map((s) => s.name) };
+    const sheets = model.getWorksheetsProperties().map((s) => s.name);
+    return { rows, totalRows: lastRow, totalCols: cols, sheets, sheet: sheets[sheet] ?? "" };
   } finally {
     model.free();
   }

@@ -135,7 +135,7 @@ pub async fn update(
                                ciphertext = COALESCE($6, ciphertext),
                                expires_at = CASE WHEN $8 THEN $7 ELSE expires_at END,
                                revision = revision + 1,
-                               updated_at = now()
+                               updated_at = CASE WHEN $6::BYTEA IS NULL THEN updated_at ELSE now() END
              WHERE id = $1 AND owner_id = $2
              RETURNING id, item_id, token, public, owner_key, revision,
                        (extract(epoch FROM updated_at) * 1000)::BIGINT AS updated_at,

@@ -5,7 +5,7 @@ import { AppGlyph } from "../AppMenu";
 import { usePhone } from "../device";
 import { useSheetPreview } from "./bits";
 import { Modal } from "./Modal";
-import { ItemsContext, sheetPreviewRows, sheetPreviewCols, sheetRows } from "./docs-context";
+import { ItemsContext, SharedSheetsContext, sheetPreviewRows, sheetPreviewCols, sheetRows } from "./docs-context";
 
 // ── Live spreadsheet table embedded in a document: ::sheet[id] ──
 
@@ -51,7 +51,7 @@ function EmbedCards({ rows }: { rows: string[][] }) {
   return (
     <div className="embed-cards">
       {body.map((r, ri) => (
-        <article key={ri} className="embed-card">
+        <div key={ri} className="embed-card">
           <b>{r[0] || `Row ${ri + 1}`}</b>
           <dl>
             {head.slice(1).map((h, i) =>
@@ -63,7 +63,7 @@ function EmbedCards({ rows }: { rows: string[][] }) {
               ) : null,
             )}
           </dl>
-        </article>
+        </div>
       ))}
     </div>
   );
@@ -74,24 +74,29 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
   const id = String(node.attrs.id ?? "");
   const item = items.find((i) => i.id === id);
   const preview = useSheetPreview(item?.data, item?.version, sheetPreviewRows, sheetPreviewCols);
+  const shared = useContext(SharedSheetsContext);
+  const snapshot = shared && Object.hasOwn(shared, id) ? shared[id] : undefined;
+  const table = snapshot ?? (item && !item.data.driveTrash ? preview : null);
+  const name = snapshot?.name ?? item?.data.name;
+  const kind = snapshot ? "Table snapshot" : "Live table";
   const live = editor.isEditable;
   const phone = usePhone();
   const [mode, setMode] = useState<"table" | "cards">(phone ? "cards" : "table");
   const [full, setFull] = useState(false);
   const [scrollHint, setScrollHint] = useState(false);
   useEffect(() => {
-    if (mode === "table" && preview) setScrollHint(phone);
-  }, [mode, preview, phone]);
-  const ready = preview && item && !item.data.driveTrash;
-  const rows = preview ? sheetRows(preview.rows) : [];
+    if (mode === "table" && table) setScrollHint(phone);
+  }, [mode, table, phone]);
+  const rows = table ? sheetRows(table.rows) : [];
+  const ready = table && (!snapshot || rows.length > 0);
   const shownRows = Math.min(rows.length, 7);
   return (
     <NodeViewWrapper className="doc-sheet-embed" data-sheet-embed={id}>
       <figure contentEditable={false}>
         <figcaption>
           <AppGlyph id="sheets" size={14} />
-          <span className="min-w-0 flex-1 truncate font-medium">{item ? item.data.name : live ? "Spreadsheet unavailable" : "Live spreadsheet table"}</span>
-          <span className="doc-embed-kind font-mono text-[10.5px] text-muted">Live table</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{name ?? (live ? "Spreadsheet unavailable" : "Spreadsheet table")}</span>
+          <span className="doc-embed-kind font-mono text-[10.5px] text-muted">{snapshot?.tab ? `${kind} · ${snapshot.tab}` : kind}</span>
           {ready && (
             <span className="doc-embed-toggle" role="group" aria-label="Table view">
               <button type="button" aria-pressed={mode === "table"} onMouseDown={(e) => e.stopPropagation()} onClick={() => setMode("table")}>
@@ -103,7 +108,7 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
             </span>
           )}
           {ready && (
-            <button type="button" className="doc-embed-btn doc-embed-expand" onMouseDown={(e) => e.stopPropagation()} onClick={() => setFull(true)} aria-label={`Expand ${item.data.name} full screen`} title="Expand full screen">
+            <button type="button" className="doc-embed-btn doc-embed-expand" onMouseDown={(e) => e.stopPropagation()} onClick={() => setFull(true)} aria-label={`Expand ${name} full screen`} title="Expand full screen">
               ⤢ Expand
             </button>
           )}
@@ -124,23 +129,29 @@ function SheetEmbedView({ node, deleteNode, editor }: NodeViewProps) {
               <EmbedCards rows={rows.slice(0, 7)} />
             )}
             <p className="preview-note">
-              First {shownRows} of {preview.totalRows} rows · complete values · updates when the spreadsheet changes
+              First {shownRows} of {table.totalRows} rows · complete values · {snapshot ? "from the last shared update" : "updates when the spreadsheet changes"}
             </p>
           </div>
         ) : (
           <p className="preview-note p-3">
-            {item ? "Opening spreadsheet preview…" : live ? "This spreadsheet was removed or isn't in this account." : "View-only snapshots don't include live spreadsheet tables yet. Open the original document to see it."}
+            {snapshot
+              ? "This spreadsheet is empty."
+              : item
+                ? "Opening spreadsheet preview…"
+                : live
+                  ? "This spreadsheet was removed or isn't in this account."
+                  : "This spreadsheet isn't included in the shared copy. Ask the sender to update the shared view."}
           </p>
         )}
       </figure>
       {full && ready && (
-        <Modal close={() => setFull(false)} label={`${item.data.name} live table`}>
+        <Modal close={() => setFull(false)} label={`${name} ${kind.toLowerCase()}`}>
           <div className="embed-full">
             <div className="embed-full-head">
               <div>
-                <h2>{item.data.name}</h2>
+                <h2>{name}</h2>
                 <p className="font-mono text-[11.5px] text-muted">
-                  Live table from Sheets · {Math.min(rows.length, 24)} of {preview.totalRows} rows
+                  {kind} from Sheets · {Math.min(rows.length, 24)} of {table.totalRows} rows
                 </p>
               </div>
               <span className="doc-embed-toggle" role="group" aria-label="Full screen view">
