@@ -167,6 +167,7 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
     });
     video.addEventListener('seeked', sync);
     video.addEventListener('timeupdate', sync);
+    video.addEventListener("durationchange", sync);
     video.addEventListener('loadedmetadata', sync);
     video.addEventListener('ended', sync);
 
