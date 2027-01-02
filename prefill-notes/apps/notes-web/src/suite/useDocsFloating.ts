@@ -171,7 +171,7 @@ export function useDocsFloating(editor: Editor | null, chrome: ReturnType<typeof
         setLinkError("");
         linkWasActive.current = false;
         setMenu(null);
-        setFinding(true);
+        chrome.openFind(editor);
         return;
       }
       // Ctrl+H (non-Mac or explicit Ctrl) or Mod+Alt+F opens Find & Replace without clobbering macOS Cmd+H hide window.
@@ -183,7 +183,7 @@ export function useDocsFloating(editor: Editor | null, chrome: ReturnType<typeof
         setLinkError("");
         linkWasActive.current = false;
         setMenu(null);
-        setFinding(true);
+        chrome.openFind(editor);
         return;
       }
       // Mod+K inside the editor opens Link editor.

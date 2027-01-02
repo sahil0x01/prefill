@@ -76,7 +76,7 @@ export function DocsOverlays({ c }: { c: DocsController }) {
           </button>
         )}
 
-        {finding && <DocFind editor={editor} close={() => { setFinding(false); editor.commands.focus(); }} />}
+        {finding && <DocFind initialQuery={c.findSeed.query} focusNonce={c.findSeed.nonce} editor={editor} close={() => { setFinding(false); editor.commands.focus(); }} />}
 
         {/* Floating Anchored Link Popover */}
         {linkViewVisible && currentLinkHref && (

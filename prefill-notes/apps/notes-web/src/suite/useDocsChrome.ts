@@ -1,3 +1,5 @@
+import type { Editor } from "@tiptap/react";
+import { selectedFindQuery } from "./docs-find";
 import { useRef, useState } from "react";
 import { usePhone } from "../device";
 import type { FloatingPos } from "./docs-ui";
@@ -22,6 +24,13 @@ export function useDocsChrome() {
   const [importError, setImportError] = useState("");
   const [importNotice, setImportNotice] = useState("");
   const [menu, setMenu] = useState<string | null>(null);
+  const [findSeed, setFindSeed] = useState<{ query?: string; nonce: number }>({ nonce: 0 });
+  function openFind(editor: Editor) {
+    const { doc, selection } = editor.state;
+    const query = selectedFindQuery(doc, selection.from, selection.to) ?? undefined;
+    setFindSeed(prev => ({ query, nonce: prev.nonce + 1 }));
+    setFinding(true);
+  }
   const [finding, setFinding] = useState(false);
   const [panel, setPanel] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -59,7 +68,7 @@ export function useDocsChrome() {
     setImportNotice,
     menu,
     setMenu,
-    finding,
+    findSeed, openFind, finding,
     setFinding,
     panel,
     setPanel,

@@ -117,7 +117,8 @@ export function useDocsController({
     setPanel(false);
     setLink(null);
     setMenu(null);
-    setFinding((open) => !open);
+    if (chrome.finding) setFinding(false);
+    else if (editor) chrome.openFind(editor);
   }
   function openLink() {
     setFinding(false);
