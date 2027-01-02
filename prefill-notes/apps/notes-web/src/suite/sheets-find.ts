@@ -229,6 +229,9 @@ function findPlaceholderRange(
     if (ch === "#" || ch === "0") {
       const m = FORMAT_PLACEHOLDER_RE.exec(section.slice(i));
       if (m) {
+        // Avoid rewriting optional decimal digits or fractional formats as fixed decimals.
+        const suffix = section.slice(i + m[0].length);
+        if (/^[.?#]|^\s*[?#0]*\//.test(suffix)) return null;
         return { start: i, end: i + m[0].length, intPart: m[1], decimals: m[2]?.length ?? 0 };
       }
     }
@@ -247,15 +250,12 @@ export function stepNumberFormatDecimals(numFmt: string, delta: 1 | -1): string 
     return fmt;
   }
   const sections = splitFormatSections(fmt);
-  const firstMatch = sections.map(findPlaceholderRange).find((m) => m !== null);
-  if (!firstMatch) return fmt;
-  const next = Math.max(0, Math.min(8, firstMatch.decimals + delta));
-  const dec = next === 0 ? "" : `.${"0".repeat(next)}`;
-  return sections
-    .map((section) => {
-      const match = findPlaceholderRange(section);
-      if (!match) return section;
-      return `${section.slice(0, match.start)}${match.intPart}${dec}${section.slice(match.end)}`;
-    })
-    .join(";");
+  return sections.map((section, index) => {
+    if (index >= 3) return section;
+    const match = findPlaceholderRange(section);
+    if (!match) return section;
+    const next = Math.max(0, Math.min(8, match.decimals + delta));
+    const dec = next === 0 ? "" : `.${"0".repeat(next)}`;
+    return section.slice(0, match.start) + match.intPart + dec + section.slice(match.end);
+  }).join(";");
 }
