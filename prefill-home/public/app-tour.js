@@ -1,5 +1,5 @@
 export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) {
-  const HOME_RETURN = 57; // Closing card
+  const CLOSING_SECONDS = 3; // Closing card
   const TOUR_LENGTH = 120;
 
   if (video) {
@@ -19,7 +19,7 @@ export function setupTour({ video, cinema, railItems, chapters, reduceMotion }) 
     };
 
     const chapterAt = (t) => {
-      if (t >= HOME_RETURN) return 'home';
+      if (t >= duration() - CLOSING_SECONDS) return 'home';
       let id = 'home';
       for (const b of chapters) {
         const start = Number(b.dataset.start) || 0;

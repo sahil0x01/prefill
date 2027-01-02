@@ -110,3 +110,13 @@ test('uses actual duration even when the video is replaced', () => {
   assert.equal(tour.clock.textContent, '0:45 / 1:30');
   assert.equal(tour.progress.style.width, '50%');
 });
+
+test('late chapters remain active until the closing card', () => {
+  const tour = runTour();
+  tour.chapters[2].clicks[0]();
+  assert.equal(tour.chapters[2].attrs['aria-pressed'], 'true');
+  assert.equal(tour.clock.textContent, '1:40 / 2:00');
+  tour.video.currentTime = 118;
+  tour.video.fire('timeupdate');
+  assert.equal(tour.chapters[0].attrs['aria-pressed'], 'true');
+});
