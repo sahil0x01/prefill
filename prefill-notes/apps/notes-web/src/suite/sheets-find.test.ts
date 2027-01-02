@@ -1,3 +1,4 @@
+import "./sheets-decimals.cases.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -9,7 +10,6 @@ import {
   replaceAllMatches,
   replaceCellText,
   replaceMatch,
-  stepNumberFormatDecimals,
 } from "./sheets-find.ts";
 import { isDateTimeFormat, numOf, selectionFromRange } from "./viz.ts";
 import { contrastTextColor } from "./selection-png.ts";
@@ -165,16 +165,6 @@ test("activeFormulaFunction handles nested parentheses and quoted strings", () =
   assert.equal(activeFormulaFunction('=IF(A1="SUM(","ok","no"'), "IF");
   assert.equal(activeFormulaFunction("="), null);
   assert.equal(activeFormulaFunction("SUM(A1:A5)"), null);
-});
-
-test("stepNumberFormatDecimals increments and decrements cleanly", () => {
-  assert.equal(stepNumberFormatDecimals("general", 1), "0.0");
-  assert.equal(stepNumberFormatDecimals("general", -1), "0");
-  assert.equal(stepNumberFormatDecimals('"$"#,##0.00', 1), '"$"#,##0.000');
-  assert.equal(stepNumberFormatDecimals('"$"#,##0.00', -1), '"$"#,##0.0');
-  assert.equal(stepNumberFormatDecimals('"$"#,##0', -1), '"$"#,##0');
-  assert.equal(stepNumberFormatDecimals("0.00%", -1), "0.0%");
-  assert.equal(stepNumberFormatDecimals("0%", 1), "0.0%");
 });
 
 test("contrastTextColor picks light text on dark fills and dark text on light fills", () => {
