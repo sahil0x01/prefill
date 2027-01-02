@@ -110,7 +110,7 @@ Install with Homebrew or npm (Node.js 24+ for npm).
 ```sh
 brew install sahil0x01/tap/pf
 # or
-npm install -g https://github.com/sahil0x01/prefill/releases/download/cli-v0.1.0/prefill-cli-0.1.0.tgz
+npm install -g prefill-cli
 ```
 
 Both commands install `pf` and `prefill`. Check for a conflicting `pf` executable before installing. The npm package named `pf` is unrelated.
